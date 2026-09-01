@@ -1,5 +1,36 @@
 const FOOTER_API_BASE = "/api";
 const GOOGLE_CUSTOMER_REVIEWS_BADGE_MERCHANT_ID = 5838618467;
+const META_PIXEL_ID = "2442652012911953";
+
+function initMetaPixel() {
+  const localHosts = new Set(["localhost", "127.0.0.1"]);
+  if (localHosts.has(window.location.hostname)) return;
+  if (window.location.pathname === "/admin.html") return;
+  if (window.fbq) return;
+
+  const fbq = function () {
+    fbq.callMethod ? fbq.callMethod.apply(fbq, arguments) : fbq.queue.push(arguments);
+  };
+  window.fbq = fbq;
+  if (!window._fbq) window._fbq = fbq;
+  fbq.push = fbq;
+  fbq.loaded = true;
+  fbq.version = "2.0";
+  fbq.queue = [];
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = "https://connect.facebook.net/en_US/fbevents.js";
+  const firstScript = document.getElementsByTagName("script")[0];
+  if (firstScript?.parentNode) {
+    firstScript.parentNode.insertBefore(script, firstScript);
+  } else {
+    document.head.appendChild(script);
+  }
+
+  window.fbq("init", META_PIXEL_ID);
+  window.fbq("track", "PageView");
+}
 
 async function fetchFooterJSON(url, options = {}) {
   const response = await fetch(url, { credentials: "include", ...options });
@@ -111,6 +142,7 @@ function populateFooterContact(contact = {}) {
 }
 
 async function initFooter() {
+  initMetaPixel();
   setFooterYear();
   ensureSocialContactPoints();
   loadVercelAnalytics();
