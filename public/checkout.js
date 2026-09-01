@@ -185,7 +185,7 @@ function showGoogleCustomerReviewOptIn(order) {
 
 function trackPurchase(order, total, items = []) {
   const transactionId = String(order?.id || "").trim();
-  if (!transactionId || typeof window.gtag !== "function") return;
+  if (!transactionId) return;
 
   const storageKey = `nour-tech-purchase:${transactionId}`;
   try {
@@ -195,20 +195,52 @@ function trackPurchase(order, total, items = []) {
     // Tracking must still work when browser storage is unavailable.
   }
 
-  window.gtag("event", "purchase", {
-    transaction_id: transactionId,
-    affiliation: "Nour Tech Egypt",
-    value: Number(total) || 0,
-    currency: "EGP",
-    items: items.map((item) => ({
-      item_id: String(item.id || ""),
-      item_name: item.shortName || item.title || "Nour Tech product",
-      item_brand: item.company?.name || "Nour Tech",
-      item_category: item.type || "hardware",
-      price: Number(item.price) || 0,
-      quantity: Number(item.quantity) || 1,
-    })),
-  });
+  const value = Number(total) || 0;
+  const purchaseItems = items.map((item) => ({
+    id: String(item.id || ""),
+    name: item.shortName || item.title || "Nour Tech product",
+    brand: item.company?.name || "Nour Tech",
+    category: item.type || "hardware",
+    price: Number(item.price) || 0,
+    quantity: Number(item.quantity) || 1,
+  }));
+
+  if (typeof window.gtag === "function") {
+    window.gtag("event", "purchase", {
+      transaction_id: transactionId,
+      affiliation: "Nour Tech Egypt",
+      value,
+      currency: "EGP",
+      items: purchaseItems.map((item) => ({
+        item_id: item.id,
+        item_name: item.name,
+        item_brand: item.brand,
+        item_category: item.category,
+        price: item.price,
+        quantity: item.quantity,
+      })),
+    });
+  }
+
+  if (typeof window.fbq === "function") {
+    window.fbq(
+      "track",
+      "Purchase",
+      {
+        value,
+        currency: "EGP",
+        content_type: "product",
+        content_ids: purchaseItems.map((item) => item.id).filter(Boolean),
+        contents: purchaseItems.map((item) => ({
+          id: item.id,
+          quantity: item.quantity,
+          item_price: item.price,
+        })),
+        num_items: purchaseItems.reduce((sum, item) => sum + item.quantity, 0),
+      },
+      { eventID: transactionId }
+    );
+  }
 }
 
 function showSuccess(order, total, purchasedItems = []) {
