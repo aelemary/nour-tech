@@ -24,7 +24,7 @@
     header.className = "store-header";
     header.innerHTML = `
     <div class="store-header-main">
-      <a class="logo" href="/" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-transparent.webp" width="2170" height="725" alt="Nour Tech" class="logo-mark" /></a>
+      <a class="logo" href="/" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="logo-mark" /></a>
       <form id="header-search" class="header-search" role="search">
         <input type="search" name="search" placeholder="What are you looking for?" aria-label="Search products" />
         <button type="submit">Search</button>
@@ -48,7 +48,7 @@
   footer.innerHTML = `
     <div class="footer-main">
       <div class="footer-brand">
-        <a href="/" class="footer-logo-link" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-transparent.webp" width="2170" height="725" alt="Nour Tech" class="footer-logo" loading="lazy" decoding="async" /></a>
+        <a href="/" class="footer-logo-link" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="footer-logo" loading="lazy" decoding="async" /></a>
         <p>Performance laptops and graphics cards, backed by clear advice and dependable local support.</p>
         <div class="footer-socials" aria-label="Nour Tech social media">
           <a class="footer-social" href="https://www.facebook.com/share/1BJq8qdpZs/" aria-label="Follow Nour Tech on Facebook" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.3-1.5 1.6-1.5h1.7V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.3H9.7V14h2.7v8h1.1z"/></svg></a>
