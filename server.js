@@ -4,6 +4,7 @@ const fs = require("fs").promises;
 const fsSync = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const seo = require("./lib/seo");
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -11,7 +12,7 @@ const PORT = process.env.PORT || 3000;
 const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 12;
 
 const envPath = path.join(ROOT_DIR, ".env");
-if (fsSync.existsSync(envPath)) {
+if (process.env.NODE_ENV !== "test" && fsSync.existsSync(envPath)) {
   const envRaw = fsSync.readFileSync(envPath, "utf8");
   envRaw
     .split(/\r?\n/)
@@ -107,15 +108,15 @@ async function serveSitemap(res) {
     { path: "/", changefreq: "weekly", priority: "1.0" },
     { path: "/category.html?type=laptop", changefreq: "daily", priority: "0.9" },
     { path: "/category.html?type=gpu", changefreq: "daily", priority: "0.9" },
+    { path: "/category.html", changefreq: "daily", priority: "0.8" },
     { path: "/contact.html", changefreq: "monthly", priority: "0.5" },
     { path: "/shipping-returns.html", changefreq: "monthly", priority: "0.4" },
   ];
-  const products = await sb("products", { params: { select: "id,created_at" } });
+  const products = await fetchProducts();
   (products || []).forEach((product) => {
     if (!product?.id) return;
     pages.push({
       path: `/laptop.html?id=${encodeURIComponent(product.id)}`,
-      lastmod: product.created_at,
       changefreq: "weekly",
       priority: "0.8",
     });
@@ -131,33 +132,6 @@ async function serveSitemap(res) {
   sendText(res, 200, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</urlset>`, "application/xml; charset=utf-8");
 }
 
-function replaceHeadTag(html, pattern, replacement) {
-  return html.replace(pattern, replacement);
-}
-
-function injectSeoHead(html, { title, description, canonical, image, robots = "", structuredData = null }) {
-  let output = html;
-  const safeTitle = escapeHtml(title);
-  const safeDescription = escapeHtml(description);
-  const safeCanonical = escapeHtml(canonical);
-  const safeImage = escapeHtml(image);
-
-  output = replaceHeadTag(output, /<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
-  output = replaceHeadTag(output, /<meta name="description" content="[^"]*"\s*\/?>(?:<\/meta>)?/i, `<meta name="description" content="${safeDescription}" />`);
-  output = replaceHeadTag(output, /<meta property="og:title" content="[^"]*"\s*\/?>(?:<\/meta>)?/i, `<meta property="og:title" content="${safeTitle}" />`);
-  output = replaceHeadTag(output, /<meta property="og:description" content="[^"]*"\s*\/?>(?:<\/meta>)?/i, `<meta property="og:description" content="${safeDescription}" />`);
-  output = replaceHeadTag(output, /<meta property="og:image" content="[^"]*"\s*\/?>(?:<\/meta>)?/i, `<meta property="og:image" content="${safeImage}" />`);
-
-  const extraHead = [
-    `<link rel="canonical" href="${safeCanonical}" />`,
-    robots ? `<meta name="robots" content="${escapeHtml(robots)}" />` : "",
-    structuredData
-      ? `<script id="product-structured-data" type="application/ld+json">${JSON.stringify(structuredData).replace(/</g, "\\u003c")}</script>`
-      : "",
-  ].filter(Boolean).join("");
-  return output.replace(/<\/head>/i, `${extraHead}</head>`);
-}
-
 async function serveProductPage(res, productId) {
   const id = String(productId || "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
@@ -170,7 +144,7 @@ async function serveProductPage(res, productId) {
     return;
   }
 
-  const productName = truncateText(product.shortName || product.title, 105);
+  const productName = truncateText(product.title || product.shortName, 105);
   const title = `${productName} | ${product.company?.name || "Nour Tech"} | Nour Tech Egypt`;
   const descriptionSource = String(product.description || "").trim().length >= 60
     ? product.description
@@ -178,25 +152,13 @@ async function serveProductPage(res, productId) {
   const description = truncateText(descriptionSource, 180);
   const canonical = `${SITE_URL}/laptop.html?id=${encodeURIComponent(product.id)}`;
   const image = absoluteProductImage(product.images?.[0]);
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.title,
-    description,
-    image: product.images.map(absoluteProductImage),
-    sku: product.id,
-    brand: { "@type": "Brand", name: product.company?.name || "Nour Tech" },
-    offers: {
-      "@type": "Offer",
-      url: canonical,
-      priceCurrency: "EGP",
-      price: Number(product.price),
-      availability: "https://schema.org/InStock",
-      itemCondition: "https://schema.org/NewCondition",
-    },
-  };
-  const template = await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8");
-  sendText(res, 200, injectSeoHead(template, { title, description, canonical, image, structuredData }), "text/html; charset=utf-8");
+  const structuredData = { "@context": "https://schema.org", "@graph": [
+    seo.productSchema(product),
+    seo.breadcrumbs([["Home", `${SITE_URL}/`], [product.type === "gpu" ? "Graphics cards" : "Laptops", `${SITE_URL}/category.html?type=${product.type === "gpu" ? "gpu" : "laptop"}`], [product.title, canonical]]),
+  ] };
+  const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
+    .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
+  sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }), product), "text/html; charset=utf-8");
 }
 
 async function serveCategoryPage(res, searchParams) {
@@ -214,20 +176,33 @@ async function serveCategoryPage(res, searchParams) {
       : "Browse laptops and graphics cards in Egypt from Nour Tech. Compare brands, prices in EGP, and detailed specifications.";
   const canonical = category ? `${SITE_URL}/category.html?type=${category}` : `${SITE_URL}/category.html`;
   const hasFacet = Boolean(searchParams.get("search") || searchParams.getAll("brand").length || searchParams.get("minPrice") || searchParams.get("maxPrice"));
-  const template = await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8");
-  sendText(res, 200, injectSeoHead(template, {
-    title,
-    description,
-    canonical,
-    image: `${SITE_URL}/hero-hardware-studio.png`,
-    robots: hasFacet ? "noindex, follow" : "",
-  }), "text/html; charset=utf-8");
+  const products = (await fetchProducts()).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
+  const filtered = seo.filterCatalog(products, searchParams);
+  const heading = category === "laptop" ? "Laptops in Egypt" : category === "gpu" ? "Graphics cards in Egypt" : "Laptops & graphics cards";
+  const template = (await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8"))
+    .replace('<h1 id="category-title">Catalog Search</h1>', `<h1 id="category-title">${heading}</h1>`)
+    .replace('<div id="category-results" class="catalog-grid category-results-grid"></div>', () => `<div id="category-results" class="catalog-grid category-results-grid">${seo.renderCards(filtered)}</div>`);
+  sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, {
+    title, description, canonical, image: `${SITE_URL}/hero-hardware-studio.webp`,
+    robots: hasFacet ? "noindex, follow" : "index, follow, max-image-preview:large",
+    structuredData: { "@context": "https://schema.org", "@type": "CollectionPage", name: heading, url: canonical,
+      mainEntity: { "@type": "ItemList", itemListElement: filtered.map((product, index) => ({ "@type": "ListItem", position: index + 1, name: product.title, url: seo.productUrl(product) })) } },
+  }), products), "text/html; charset=utf-8");
 }
 
-function absoluteProductImage(image = "") {
-  const value = String(image || "").trim();
-  if (!value) return `${SITE_URL}/data/nourtechsmall.png`;
-  return /^https?:\/\//i.test(value) ? value : new URL(value, SITE_URL).href;
+async function serveHomePage(res) {
+  const products = (await fetchProducts()).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
+  const sections = ["laptop", "gpu"].map((type) => {
+    const items = products.filter((product) => product.type === type);
+    return `<section class="store-product-section"><div class="catalog-heading"><h2>${type === "laptop" ? "Laptops" : "Graphics cards"}</h2><a class="store-view-all" href="/category.html?type=${type}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 10))}</div></section>`;
+  }).join("");
+  const template = (await fs.readFile(path.join(PUBLIC_DIR, "index.html"), "utf8"))
+    .replace('<div id="results" class="catalog-stack storefront-catalog"></div>', () => `<div id="results" class="catalog-stack storefront-catalog">${sections}</div>`);
+  sendText(res, 200, seo.bootstrap(template, products), "text/html; charset=utf-8");
+}
+
+function absoluteProductImage(image) {
+  return seo.imageUrl(image);
 }
 
 function productFeedDescription(product) {
@@ -241,13 +216,12 @@ async function serveMerchantFeed(res) {
   const products = await fetchProducts();
   const items = products
     .filter((product) => ["laptop", "gpu"].includes(String(product.type || "").toLowerCase()))
-    .filter((product) => Number.isFinite(Number(product.price)) && Number(product.price) >= 0)
+    .filter((product) => seo.hasPrice(product.price))
     .map((product) => {
       const url = new URL("/laptop.html", SITE_URL);
       url.searchParams.set("id", product.id);
-      const brand = product.company?.name || "Nour Tech";
-      const mpn = product.shortName || product.id;
-      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(productFeedDescription(product))}</g:description><g:link>${escapeXml(url.href)}</g:link><g:image_link>${escapeXml(absoluteProductImage(product.images?.[0]))}</g:image_link><g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition><g:brand>${escapeXml(brand)}</g:brand><g:mpn>${escapeXml(mpn)}</g:mpn></item>`;
+      const brand = product.company?.name;
+      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(productFeedDescription(product))}</g:description><g:link>${escapeXml(url.href)}</g:link><g:image_link>${escapeXml(absoluteProductImage(product.images?.[0]))}</g:image_link><g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
     })
     .join("");
   const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>In-stock laptops and graphics cards from Nour Tech Egypt</description>${items}</channel></rss>`;
@@ -557,6 +531,7 @@ async function sb(pathname, { method = "GET", params = {}, headers = {}, body } 
   });
   const response = await fetch(url, {
     method,
+    signal: AbortSignal.timeout(15000),
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
@@ -1169,7 +1144,7 @@ async function fetchProducts({ ids = [], category = "", companyId = "" } = {}) {
   const params = {
     select:
       "id,type,brand_id,title,short_name,price,description,images,warranty,specs_raw,created_at,brands(*)",
-    order: "title.asc",
+    order: "title.asc,id.asc",
   };
   if (ids.length) {
     params.id = `in.(${ids.join(",")})`;
@@ -1180,8 +1155,15 @@ async function fetchProducts({ ids = [], category = "", companyId = "" } = {}) {
   if (companyId) {
     params.brand_id = `eq.${companyId}`;
   }
-  const records = await sb("products", { params });
-  return (records || []).map((record) => mapProduct(record, record.type)).filter(Boolean);
+  const records = [];
+  // Explicit pagination avoids Supabase's default row cap silently hiding products.
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await sb("products", { params: { ...params, limit: pageSize, offset } });
+    records.push(...(page || []));
+    if (!page || page.length < pageSize) break;
+  }
+  return records.map((record) => mapProduct(record, record.type)).filter(Boolean);
 }
 
 async function hydrateOrders(records = []) {
@@ -1964,6 +1946,7 @@ const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -2014,8 +1997,21 @@ async function serveStatic(res, pathname) {
 const server = http.createServer(async (req, res) => {
   const { pathname, query } = parse(req.url);
   const searchParams = new URLSearchParams(query || "");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (pathname.startsWith("/api/") || /^\/(admin|account|cart|checkout|login|signup)\.html$/.test(pathname)) {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  }
+  if (pathname === "/") {
+    try { await serveHomePage(res); }
+    catch (error) {
+      console.error("Failed to render catalog", error.message);
+      res.setHeader("Retry-After", "60");
+      sendText(res, 503, "Catalog temporarily unavailable. Please try again shortly.");
+    }
+    return;
+  }
   if (pathname === "/index.html") {
-    res.writeHead(301, { Location: "/" });
+    res.writeHead(301, { Location: query ? `/?${query}` : "/" });
     res.end();
     return;
   }
@@ -2024,7 +2020,8 @@ const server = http.createServer(async (req, res) => {
       await serveSitemap(res);
     } catch (error) {
       console.error("Failed to generate sitemap", error.message);
-      sendText(res, 500, "Unable to generate sitemap");
+      res.setHeader("Retry-After", "60");
+      sendText(res, 503, "Unable to generate sitemap");
     }
     return;
   }
@@ -2033,7 +2030,8 @@ const server = http.createServer(async (req, res) => {
       await serveMerchantFeed(res);
     } catch (error) {
       console.error("Failed to generate Merchant Center feed", error.message);
-      sendText(res, 500, "Unable to generate product feed");
+      res.setHeader("Retry-After", "60");
+      sendText(res, 503, "Unable to generate product feed");
     }
     return;
   }
@@ -2042,7 +2040,8 @@ const server = http.createServer(async (req, res) => {
       await serveProductPage(res, searchParams.get("id"));
     } catch (error) {
       console.error("Failed to render product SEO page", error.message);
-      sendText(res, 500, "Unable to load product");
+      res.setHeader("Retry-After", "60");
+      sendText(res, 503, "Unable to load product");
     }
     return;
   }
@@ -2051,7 +2050,8 @@ const server = http.createServer(async (req, res) => {
       await serveCategoryPage(res, searchParams);
     } catch (error) {
       console.error("Failed to render category SEO page", error.message);
-      sendText(res, 500, "Unable to load category");
+      res.setHeader("Retry-After", "60");
+      sendText(res, 503, "Unable to load category");
     }
     return;
   }

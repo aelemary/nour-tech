@@ -4,11 +4,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const dots = Array.from(document.querySelectorAll("[data-hero-dot]"));
   const previous = document.querySelector("[data-hero-prev]");
   const next = document.querySelector("[data-hero-next]");
+  const pause = document.querySelector("[data-hero-pause]");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (!hero || slides.length < 2) return;
 
   let activeIndex = 0;
   let timer = null;
   let gestureStart = null;
+  let paused = reducedMotion.matches;
+  let hovered = false;
+  let focused = false;
 
   const showSlide = (index) => {
     activeIndex = (index + slides.length) % slides.length;
@@ -26,12 +31,13 @@ document.addEventListener("DOMContentLoaded", () => {
     dots.forEach((dot, dotIndex) => {
       const active = dotIndex === activeIndex;
       dot.classList.toggle("is-active", active);
-      dot.setAttribute("aria-selected", String(active));
+      dot.setAttribute("aria-pressed", String(active));
     });
   };
 
   const startTimer = () => {
     window.clearInterval(timer);
+    if (paused || hovered || focused || document.hidden) return;
     timer = window.setInterval(() => showSlide(activeIndex + 1), 6500);
   };
 
@@ -43,11 +49,22 @@ document.addEventListener("DOMContentLoaded", () => {
   previous?.addEventListener("click", () => chooseSlide(activeIndex - 1));
   next?.addEventListener("click", () => chooseSlide(activeIndex + 1));
   dots.forEach((dot) => dot.addEventListener("click", () => chooseSlide(Number(dot.dataset.heroDot))));
-  hero.addEventListener("mouseenter", () => window.clearInterval(timer));
-  hero.addEventListener("mouseleave", startTimer);
-  hero.addEventListener("focusin", () => window.clearInterval(timer));
+  const updatePause = () => {
+    if (pause) {
+      pause.textContent = paused ? "Play slides" : "Pause slides";
+      pause.setAttribute("aria-pressed", String(paused));
+    }
+    startTimer();
+  };
+  pause?.addEventListener("click", () => { paused = !paused; updatePause(); });
+  reducedMotion.addEventListener("change", () => { paused = reducedMotion.matches; updatePause(); });
+  document.addEventListener("visibilitychange", startTimer);
+  hero.addEventListener("mouseenter", () => { hovered = true; startTimer(); });
+  hero.addEventListener("mouseleave", () => { hovered = false; startTimer(); });
+  hero.addEventListener("focusin", () => { focused = true; startTimer(); });
   hero.addEventListener("focusout", (event) => {
-    if (!hero.contains(event.relatedTarget)) startTimer();
+    focused = hero.contains(event.relatedTarget);
+    startTimer();
   });
 
   hero.addEventListener("pointerdown", (event) => {
@@ -78,5 +95,5 @@ document.addEventListener("DOMContentLoaded", () => {
     startTimer();
   });
 
-  startTimer();
+  updatePause();
 });

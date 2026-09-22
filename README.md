@@ -4,7 +4,7 @@ Nour Tech is a lightweight Node.js storefront backed by Supabase. It supports a 
 
 ## Local setup
 
-1. Install Node.js 18 or newer.
+1. Install Node.js 22 or newer.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env` and fill in your own credentials.
 4. Run the migrations in `migrations/` against the Supabase project.
@@ -41,4 +41,9 @@ The storefront displays prices in EGP. Orders retain each product's unit price a
 - Static pages and browser scripts live under `public/`.
 - Admin routes are enforced by the server, not only hidden in the interface.
 - The legacy `data/data.json` file is not used by the runtime.
-- There is currently no automated test suite; run JavaScript syntax checks and exercise the key browser flows before deployment.
+- Run `npm test` for unit and HTTP integration tests. Fixtures replace database access; tests do not load `.env` or use production data.
+- Run `npx playwright install chromium` once, then `npm run test:browser` for desktop and mobile browser integration tests. To use an existing Chrome installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/chrome`.
+- Run `npm run test:all` for both suites. GitHub Actions runs both on pushes and pull requests.
+- Browser coverage includes search/filtering, keyboard product navigation, add-to-cart, corrupt storage, JavaScript-disabled pages, reduced motion, mobile layout, and Arabic mode.
+- SEO rendering helpers live in `lib/seo.js`. The site must run through `server.js` (including on Vercel) to get server-rendered catalog content and indexing headers.
+- See [search and AI discoverability](docs/discoverability.md) for implementation details and the account setup needed after deployment.

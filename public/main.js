@@ -185,7 +185,7 @@ function createProductCard(product) {
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title">${escapeHtml(product.title)}</h3>
+      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.title)}</a></h3>
       ${summary ? `<p class="product-summary">${escapeHtml(summary)}</p>` : ""}
       <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
       <span class="product-card-action">View product</span>
@@ -194,9 +194,6 @@ function createProductCard(product) {
   window.NourImages?.setTileImage(card.querySelector("img"), image);
   const detailUrl = `/laptop.html?id=${encodeURIComponent(product.id)}`;
   card.dataset.href = detailUrl;
-  card.addEventListener("click", (event) => {
-    window.location.href = detailUrl;
-  });
   return card;
 }
 
@@ -288,10 +285,10 @@ async function init() {
   updateCartCount();
   setupHeaderSearch();
   try {
-    const categoryInventories = await Promise.all(
+    const initial = document.getElementById("catalog-data");
+    const inventory = initial ? JSON.parse(initial.textContent) : (await Promise.all(
       STOREFRONT_CATEGORIES.map((type) => loadInventory({ type }))
-    );
-    const inventory = categoryInventories.flat();
+    )).flat();
     state.allProducts = (inventory || []).filter((product) =>
       STOREFRONT_CATEGORIES.includes(normalizeCategory(product.type))
     );
@@ -301,7 +298,7 @@ async function init() {
     console.error(error);
     showInventoryStatus("Could not load inventory right now.", "error");
     const results = document.getElementById("results");
-    results.innerHTML = `<div class="toast error">Inventory isn't loading yet. Please try again shortly.</div>`;
+    if (!results.querySelector(".product-card")) results.innerHTML = `<div class="toast error">Inventory isn't loading yet. Please try again shortly.</div>`;
     toggleEmptyState(true);
   }
 }

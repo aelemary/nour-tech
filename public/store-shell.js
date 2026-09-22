@@ -25,7 +25,7 @@
     header.innerHTML = `
     <div class="store-header-main">
       <a class="logo" href="/" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="logo-mark" /></a>
-      <form id="header-search" class="header-search" role="search">
+      <form id="header-search" class="header-search" role="search" action="/category.html" method="get">
         <input type="search" name="search" placeholder="What are you looking for?" aria-label="Search products" />
         <button type="submit">Search</button>
       </form>
@@ -36,7 +36,7 @@
       </div>
     </div>
     <nav id="site-nav" class="store-nav">
-      <a href="/index.html">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/contact.html">Contact</a>
+      <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/contact.html">Contact</a>
       <a href="/admin.html" data-requires-role="admin">Admin</a><span id="nav-user" class="nav-user" hidden></span><a href="/signup.html" id="nav-signup">Sign Up</a><a href="/login.html" id="nav-auth">Login</a>
     </nav>`;
   }
@@ -65,6 +65,8 @@
       <div class="footer-links">
         <strong>Support</strong>
         <a href="/contact.html">Contact us</a>
+        <a href="/shipping-returns.html">Delivery &amp; returns</a>
+        <a href="/#buying-guide">Buying guide</a>
         <a href="/account.html">My orders</a>
         <a href="/login.html">Login</a>
         <a href="/signup.html">Create account</a>

@@ -1,0 +1,53 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const seo = require('../../lib/seo');
+const product = { id: 'test', title: 'Laptop </script><script>alert(1)</script>', price: 20000, type: 'laptop', images: ['/photo.webp'], company: { name: 'Example' }, cpu: 'Intel i7' };
+
+test('embedded catalog JSON cannot terminate its script and round-trips', () => {
+  const json = seo.serializeJson(product);
+  assert.ok(!json.includes('</script>'));
+  assert.deepEqual(JSON.parse(json), product);
+  assert.equal((seo.bootstrap('<body></body>', product).match(/<script/g) || []).length, 1);
+});
+test('metadata replaces multiline and existing canonical tags without duplicate signals', () => {
+  const html = seo.injectSeoHead('<head><title>Old</title><meta\n name="description"\n content="Old" /><link rel="canonical" href="wrong" /><meta property="og:url" content="wrong" /></head>', {
+    title: 'A & B', description: 'Text "quoted"', canonical: 'https://nourtecheg.com/a', image: '/image.webp',
+  });
+  assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
+  assert.equal((html.match(/name="description"/g) || []).length, 1);
+  assert.match(html, /A &amp; B/);
+  assert.match(html, /Text &quot;quoted&quot;/);
+  assert.ok(!html.includes('wrong'));
+});
+test('unsafe image protocols and malformed URLs fall back to the logo', () => {
+  for (const value of ['javascript:alert(1)', 'data:text/html,hi', 'https://[invalid']) assert.match(seo.imageUrl(value), /nourtechsmall.png$/);
+  assert.equal(seo.imageUrl('/image.webp'), 'https://nourtecheg.com/image.webp');
+});
+test('offers exclude unknown, invalid and nonpositive prices and never invent a brand', () => {
+  for (const price of [null, undefined, '', ' ', NaN, Infinity, -2, 0]) {
+    assert.equal(seo.productSchema({ ...product, price }).offers, undefined);
+    assert.equal(seo.priceLabel(price), 'Contact for price');
+  }
+  const data = seo.productSchema({ ...product, company: null });
+  assert.equal(data.brand, undefined);
+  assert.equal(data.offers.priceCurrency, 'EGP');
+  assert.equal(data.offers.price, 20000);
+});
+test('server cards contain real links and escaped text', () => {
+  const html = seo.renderCards([product]);
+  assert.match(html, /href="https:\/\/nourtecheg.com\/laptop.html\?id=test"/);
+  assert.ok(!html.includes('<script>'));
+  assert.match(html, /&lt;script&gt;/);
+});
+test('server filtering combines text, category, brand and price and rejects unknown prices', () => {
+  const list = [product, { ...product, id: 'unknown', price: null }, { ...product, id: 'gpu', type: 'gpu' }];
+  assert.deepEqual(seo.filterCatalog(list, new URLSearchParams('type=laptop&search=intel&brand=Example&minPrice=10000&maxPrice=25000')).map(p => p.id), ['test']);
+  assert.equal(seo.filterCatalog(list, new URLSearchParams('search=missing')).length, 0);
+});
+test('literal replacement tokens in product content are preserved in metadata and bootstrap data', () => {
+  const value = '$& $` $\' $$';
+  const html = seo.bootstrap('<body></body>', { title: value });
+  assert.deepEqual(JSON.parse(html.match(/type="application\/json">(.*?)<\/script>/s)[1]), { title: value });
+  const head = seo.injectSeoHead('<head></head>', { title: value, description: value, canonical: 'https://nourtecheg.com/' });
+  assert.equal((head.match(/<\/head>/g) || []).length, 1);
+});

@@ -42,7 +42,7 @@ function updateCategorySeo(filters) {
     : category === "gpu"
       ? "Buy graphics cards in Egypt from Nour Tech. Compare GPU brands, prices in EGP, and detailed specifications for gaming and creative work."
       : "Browse laptops and buy graphics cards in Egypt from Nour Tech. Compare brands, prices in EGP, and detailed specifications.";
-  const canonicalUrl = new URL("/category.html", window.location.origin);
+  const canonicalUrl = new URL("/category.html", "https://nourtecheg.com");
   if (category) canonicalUrl.searchParams.set("type", category);
   const hasFacet = Boolean(filters.search || filters.brands.length || filters.minPrice || filters.maxPrice);
   document.title = category === "laptop"
@@ -70,7 +70,7 @@ function updateCategorySeo(filters) {
     }
     robots.content = "noindex, follow";
   } else if (robots) {
-    robots.remove();
+    robots.content = "index, follow, max-image-preview:large";
   }
 }
 
@@ -112,7 +112,7 @@ function setupHeaderSearch() {
     const search = String(new FormData(form).get("search") || "").trim();
     const url = new URL("/category.html", window.location.origin);
     const currentParams = new URLSearchParams(window.location.search);
-    currentParams.forEach((value, key) => url.searchParams.set(key, value));
+    currentParams.forEach((value, key) => url.searchParams.append(key, value));
     if (search) url.searchParams.set("search", search);
     else url.searchParams.delete("search");
     window.location.href = `${url.pathname}${url.search}`;
@@ -173,7 +173,7 @@ function readFilters() {
 }
 
 function matchesPriceRange(product, minimum, maximum) {
-  const price = Number(product.price);
+  const price = product.price == null ? NaN : Number(product.price);
   if ((!minimum && !maximum) || !Number.isFinite(price)) return !minimum && !maximum;
   return (!minimum || price >= Number(minimum)) && (!maximum || price <= Number(maximum));
 }
@@ -342,16 +342,13 @@ function createProductCard(product) {
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title">${escapeHtml(product.title)}</h3>
+      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.title)}</a></h3>
       ${summary ? `<p class="product-summary">${escapeHtml(summary)}</p>` : ""}
       <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
       <span class="product-card-action">View product</span>
     </div>
   `;
   window.NourImages?.setTileImage(card.querySelector("img"), image);
-  card.addEventListener("click", () => {
-    window.location.href = `/laptop.html?id=${encodeURIComponent(product.id)}`;
-  });
   return card;
 }
 
@@ -420,10 +417,10 @@ async function init() {
   updateCartCount();
   setupHeaderSearch();
   try {
-    const categoryInventories = await Promise.all(
+    const initial = document.getElementById("catalog-data");
+    const products = initial ? JSON.parse(initial.textContent) : (await Promise.all(
       STOREFRONT_CATEGORIES.map((type) => fetchJSON(`${API_BASE}/products?view=card&type=${encodeURIComponent(type)}`))
-    );
-    const products = categoryInventories.flat();
+    )).flat();
     state.products = (products || []).filter((product) =>
       STOREFRONT_CATEGORIES.includes(String(product.type || "").trim().toLowerCase())
     );
@@ -440,7 +437,7 @@ async function init() {
   } catch (error) {
     console.error(error);
     const results = document.getElementById("category-results");
-    if (results) results.innerHTML = `<div class="toast error">Could not load catalog data.</div>`;
+    if (results && !results.querySelector(".product-card")) results.innerHTML = `<div class="toast error">Could not load catalog data.</div>`;
   }
 }
 

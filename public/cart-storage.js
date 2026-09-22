@@ -1,6 +1,7 @@
 (function () {
   const STORAGE_KEY = "nourtech-cart";
   const BUY_NOW_KEY = "nourtech-buy-now";
+  const memory = new Map();
 
   function safeParse(value, fallback) {
     if (!value) return fallback;
@@ -14,6 +15,7 @@
   }
 
   function safeGet(key) {
+    if (memory.has(key)) return memory.get(key);
     try {
       return localStorage.getItem(key);
     } catch (error) {
@@ -23,31 +25,50 @@
   }
 
   function safeSet(key, value) {
+    memory.set(key, value);
     try {
       localStorage.setItem(key, value);
+      memory.delete(key);
     } catch (error) {
       console.error("Unable to persist cart data", error);
     }
   }
 
   function safeRemove(key) {
+    memory.set(key, null);
     try {
       localStorage.removeItem(key);
+      memory.delete(key);
     } catch (error) {
       console.error("Unable to clear cart data", error);
     }
   }
 
   function readCart() {
-    return safeParse(safeGet(STORAGE_KEY), []);
+    return normalizeItems(safeParse(safeGet(STORAGE_KEY), []));
+  }
+
+  function normalizeItems(items) {
+    if (!Array.isArray(items)) return [];
+    const unique = new Map();
+    for (const item of items) {
+      if (!item || typeof item.id !== "string" || !item.id.trim()) continue;
+      const quantity = Number(item.quantity);
+      if (!Number.isFinite(quantity) || quantity < 1) continue;
+      unique.set(item.id, Math.min(99, (unique.get(item.id) || 0) + Math.floor(quantity)));
+    }
+    return Array.from(unique, ([id, quantity]) => ({ id, quantity }));
   }
 
   function writeCart(items) {
-    safeSet(STORAGE_KEY, JSON.stringify(items));
+    safeSet(STORAGE_KEY, JSON.stringify(normalizeItems(items)));
   }
 
   function add(laptopId, quantity = 1) {
     const cart = readCart();
+    const addition = normalizeItems([{ id: laptopId, quantity }])[0];
+    if (!addition) return cart;
+    quantity = addition.quantity;
     const item = cart.find((entry) => entry.id === laptopId);
     if (item) {
       item.quantity = Math.min((item.quantity || 0) + quantity, 99);
@@ -67,7 +88,7 @@
       writeCart(filtered);
       return filtered;
     }
-    item.quantity = Math.min(Math.round(quantity), 99);
+    item.quantity = Math.max(1, Math.min(Math.round(quantity), 99));
     writeCart(cart);
     return cart;
   }
@@ -87,11 +108,13 @@
   }
 
   function setBuyNow(laptopId, quantity = 1) {
-    safeSet(BUY_NOW_KEY, JSON.stringify({ id: laptopId, quantity }));
+    const item = normalizeItems([{ id: laptopId, quantity }])[0];
+    if (item) safeSet(BUY_NOW_KEY, JSON.stringify(item));
+    else clearBuyNow();
   }
 
   function getBuyNow() {
-    return safeParse(safeGet(BUY_NOW_KEY), null);
+    return normalizeItems([safeParse(safeGet(BUY_NOW_KEY), null)])[0] || null;
   }
 
   function clearBuyNow() {

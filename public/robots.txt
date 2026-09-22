@@ -1,10 +1,8 @@
+# Public pages and assets are crawlable by search engines and AI crawlers.
 User-agent: *
 Allow: /
-Disallow: /admin.html
-Disallow: /account.html
-Disallow: /cart.html
-Disallow: /checkout.html
-Disallow: /login.html
-Disallow: /signup.html
+Disallow: /api/
 
+# Account and checkout pages use HTTP X-Robots-Tag: noindex.
+# Allow crawling those pages so crawlers can read the noindex instruction.
 Sitemap: https://nourtecheg.com/sitemap.xml

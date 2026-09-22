@@ -30,6 +30,7 @@ function setMetaContent(selector, content, attribute = "content") {
 }
 
 function updateProductSeo(product) {
+  if (document.getElementById("catalog-data")) return;
   const title = String(product.title || "Product").trim();
   const brand = String(product.company?.name || "Nour Tech").trim();
   const description = String(product.description || `Shop ${title} from Nour Tech Egypt.`).trim();
@@ -130,14 +131,14 @@ function updateCartCount() {
 
 function renderImages(images = [], title = "Product image") {
   if (!images.length) {
-    images = ["https://placehold.co/800x500?text=Product+Preview"];
+    images = ["/data/nourtechsmall.png"];
   }
   const hasMultiple = images.length > 1;
   const slides = images
     .map(
       (url, index) =>
         `<figure class="gallery-slide" data-index="${index}">
-          <img src="${escapeHtml(url)}" alt="${escapeHtml(title)} ${index + 1}" loading="eager" decoding="async" />
+          <img src="${escapeHtml(url)}" alt="${escapeHtml(title)} ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" ${index === 0 ? 'fetchpriority="high"' : ""} decoding="async" />
         </figure>`
     )
     .join("");
@@ -417,6 +418,7 @@ function renderProduct(product) {
       ${renderImages(product.images, product.title)}
     </div>
     <div class="detail-copy">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/category.html?type=${product.type === "gpu" ? "gpu" : "laptop"}">${product.type === "gpu" ? "Graphics cards" : "Laptops"}</a></nav>
       <div class="detail-heading">
         <p class="badge">${escapeHtml(product.company?.name || "Unassigned")} • ${escapeHtml(typeLabel)}</p>
         <h1 class="detail-title">${escapeHtml(product.title)}</h1>
@@ -552,13 +554,14 @@ async function init() {
   }
 
   try {
-    const product = await fetchJSON(`${API_BASE}/products/${encodeURIComponent(id)}`);
+    const initial = document.getElementById("catalog-data");
+    const product = initial ? JSON.parse(initial.textContent) : await fetchJSON(`${API_BASE}/products/${encodeURIComponent(id)}`);
     updateProductSeo(product);
     renderProduct(product);
     attachPurchaseActions(product);
   } catch (error) {
     console.error(error);
-    layout.innerHTML = `<div class="toast error">We couldn't find that product—maybe it was just reserved already.</div>`;
+    if (!layout.querySelector(".detail-title")) layout.innerHTML = `<div class="toast error">We couldn't load this product. Please try again or <a href="/contact.html">contact us</a>.</div>`;
   }
 }
 
