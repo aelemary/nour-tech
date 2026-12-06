@@ -51,7 +51,7 @@ test('admin can filter inventory, edit laptop specs, and remove a listing while 
   const category = editor.getByRole('combobox', { name: 'Category', exact: true });
   await expect(category).toBeDisabled();
   await expect(category).toHaveValue('laptop');
-  await editor.getByLabel('Graphics').fill('RTX 5060 8GB');
+  await editor.getByRole('textbox', { name: 'Graphics', exact: true }).fill('RTX 5060 8GB');
   await editor.getByRole('button', { name: 'Save changes' }).click();
   await expect(editor).toBeHidden();
   expect(patch).toMatchObject({ category: 'laptop', gpu: 'RTX 5060 8GB' });
@@ -61,6 +61,7 @@ test('admin can filter inventory, edit laptop specs, and remove a listing while 
   await expect(laptopRow).toHaveCount(0);
   expect(deleteCount).toBe(1);
   await page.getByRole('button', { name: 'Orders' }).click();
-  await expect(page.getByText(laptop.title)).toBeVisible();
-  await expect(page.getByText('Listing removed')).toBeVisible();
+  const orders = page.locator('#orders-body');
+  await expect(orders.getByText(laptop.title)).toBeVisible();
+  await expect(orders.getByText('Listing removed')).toBeVisible();
 });
