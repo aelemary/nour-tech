@@ -11,6 +11,10 @@ test.beforeEach(async ({ page }) => {
 test('home, keyboard product navigation and add-to-cart work without catalog refetches', async ({ page }) => {
   const errors = [];
   const apiRequests = [];
+  await page.route('**/api/product-views/*', route => {
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({ json: { mode: 'boosted', value: 4312 } });
+  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().includes('/api/products')) apiRequests.push(req.url()); });
   await page.goto('/');
@@ -19,6 +23,7 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   await product.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
+  await expect(page.locator('#product-view-count')).toHaveText('Popularity score · 4,312');
   await page.locator('[data-add-cart]').click();
   await expect(page.locator('#cart-count')).toHaveText('1');
   expect(apiRequests).toEqual([]);

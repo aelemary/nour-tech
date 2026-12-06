@@ -163,18 +163,23 @@ function productSummary(product) {
 function readFilters() {
   const params = new URLSearchParams(window.location.search);
   const type = String(params.get("type") || "").toLowerCase();
+  const price = (key) => {
+    const value = params.get(key)?.trim();
+    return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? value : "";
+  };
   return {
     category: STOREFRONT_CATEGORIES.includes(type) ? type : "",
     search: String(params.get("search") || "").trim(),
-    brands: params.getAll("brand").filter(Boolean),
-    minPrice: String(params.get("minPrice") || ""),
-    maxPrice: String(params.get("maxPrice") || ""),
+    brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
+    minPrice: price("minPrice"),
+    maxPrice: price("maxPrice"),
   };
 }
 
 function matchesPriceRange(product, minimum, maximum) {
-  const price = product.price == null ? NaN : Number(product.price);
-  if ((!minimum && !maximum) || !Number.isFinite(price)) return !minimum && !maximum;
+  if (!minimum && !maximum) return true;
+  const price = Number(product.price);
+  if (!Number.isFinite(price) || price <= 0) return false;
   return (!minimum || price >= Number(minimum)) && (!maximum || price <= Number(maximum));
 }
 
@@ -195,11 +200,12 @@ function filterProducts(products, filters) {
 }
 
 function formatPrice(price, currency = "EGP") {
-  if (price == null || !Number.isFinite(Number(price))) return "Contact for price";
+  if (!Number.isFinite(Number(price)) || Number(price) <= 0) return "Contact for price";
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(price));
 }
 

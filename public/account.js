@@ -60,7 +60,7 @@ function renderOrders(orders) {
     const row = document.createElement("tr");
     const items = Array.isArray(order.items) ? order.items : [];
     const firstItem = items[0];
-    const productTitle = firstItem?.product ? firstItem.product.title : "Product removed";
+    const productTitle = firstItem?.productTitle || firstItem?.product?.title || "Product removed";
     const statusLabel = order.status
       ? order.status.charAt(0).toUpperCase() + order.status.slice(1)
       : "";
@@ -78,13 +78,14 @@ function renderOrders(orders) {
         timeStyle: "short",
       }).format(new Date(order.createdAt))}</td>
       <td>
-        <div><strong>${productTitle}</strong>${itemCountLabel}</div>
+        <div><strong class="account-ordered-product"></strong>${itemCountLabel}</div>
         ${firstItem?.product ? "" : '<div class="field-hint">No longer available</div>'}
       </td>
       <td>${quantityTotal || 1}</td>
       <td>${pricedItems.length === items.length ? formatCurrency(orderTotal) : "Price on request"}</td>
       <td><span class="status-pill ${order.status}">${statusLabel}</span></td>
     `;
+    row.querySelector(".account-ordered-product").textContent = productTitle;
     fragment.appendChild(row);
   });
 

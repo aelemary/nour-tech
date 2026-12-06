@@ -1,353 +1,205 @@
 <!doctype html>
 <html lang="en">
   <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-916CLWK6N4"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-916CLWK6N4');
-  </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Admin | Nour Tech</title>
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="/styles.css?v=20260921-discovery" />
+    <link rel="stylesheet" href="/styles.css?v=20261206" />
+    <link rel="stylesheet" href="/admin.css?v=20261206-views" />
     <link rel="icon" type="image/png" href="/data/nour-tech-favicon.png" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-916CLWK6N4"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "G-916CLWK6N4");
+    </script>
+    <script src="/auth.js" defer></script>
+    <script src="/product-images.js" defer></script>
+    <script src="/admin.js?v=20261206-views" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header>
-      <a class="logo" href="/" aria-label="Nour Tech home">
-        <img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech logo" class="logo-mark" />
+    <aside class="admin-rail">
+      <a class="admin-brand" href="/" aria-label="Nour Tech storefront">
+        <img src="/data/nour-tech-favicon.png" width="32" height="32" alt="" />
+        <span>Nour Tech</span>
       </a>
-      <button class="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      <nav id="site-nav">
-        <a href="/">Inventory</a>
-        <a href="/contact.html">Contact</a>
-<a href="/account.html" id="nav-account" data-requires-auth="true">My Orders</a>
-        <a href="/cart.html" class="cart-link">Cart <span id="cart-count" class="cart-count">0</span></a>
-        <a href="/admin.html" data-requires-role="admin">Admin</a>
-        <span id="nav-user" class="nav-user" hidden></span>
-        <a href="/signup.html" id="nav-signup">Sign Up</a>
-        <a href="/login.html" id="nav-auth">Login</a>
+      <nav class="admin-sections" aria-label="Admin sections">
+        <button type="button" data-admin-view="catalog" aria-current="page">Inventory</button>
+        <button type="button" data-admin-view="brands">Brands</button>
+        <button type="button" data-admin-view="orders">Orders</button>
+        <button type="button" data-admin-view="users">Users</button>
       </nav>
-    </header>
+      <a class="admin-storefront-link" href="/">View storefront <span aria-hidden="true">↗</span></a>
+    </aside>
 
-    <main id="main-content" class="admin-main">
-      <section class="panel admin-hero">
-        <p class="store-eyebrow">Nour Tech control center</p>
-        <h1>Operations Dashboard</h1>
-        <p>
-          Publish products, manage pricing, and keep every customer order moving from one clear workspace.
-        </p>
-        <div class="stats-grid" id="admin-stats">
-          <div class="stat-card">
-            <h3>Brands Live</h3>
-            <strong id="stat-admin-brands">0</strong>
-          </div>
-          <div class="stat-card">
-            <h3>Products Listed</h3>
-            <strong id="stat-admin-products">0</strong>
-          </div>
-          <div class="stat-card">
-            <h3>Open COD Orders</h3>
-            <strong id="stat-admin-orders">0</strong>
-          </div>
+    <div class="admin-workspace">
+      <div class="admin-topbar">
+        <span>Nour Tech Egypt <span class="admin-crumb-separator">/</span> Admin</span>
+        <div class="admin-session">
+          <span id="admin-identity" hidden></span>
+          <a id="nav-auth" href="/login.html">Login</a>
         </div>
-      </section>
+      </div>
 
-      <nav class="admin-view-nav" aria-label="Admin sections" role="tablist">
-        <button type="button" class="is-active" role="tab" aria-selected="true" data-admin-view="catalog">Products &amp; Brands</button>
-        <button type="button" role="tab" aria-selected="false" data-admin-view="orders">Orders</button>
-        <button type="button" role="tab" aria-selected="false" data-admin-view="users">Users</button>
-      </nav>
-
-      <section class="panel admin-section" data-admin-view-panel="catalog">
-        <div class="admin-section-heading">
-          <div><p class="store-eyebrow">Catalog</p><h2>Products &amp; Brands</h2></div>
-          <p>Add new listings, manage product details, and keep every brand on file in one place.</p>
+      <main id="main-content" class="admin-content">
+        <div class="admin-page-heading">
+          <h1 id="admin-title">Inventory</h1>
+          <button type="button" class="admin-button admin-primary" id="new-product" disabled>+ New listing</button>
         </div>
-        <div class="admin-grid admin-catalog-grid">
-          <form id="company-form" class="panel-lite">
-            <h3>Add Brand</h3>
-            <label>
-              Brand Name
-              <input type="text" name="name" placeholder="MSI, Dell, Razer…" required />
-            </label>
-            <label>
-              Brand Overview
-              <textarea
-                name="description"
-                rows="3"
-                placeholder="Optional: service coverage, product focus"
-              ></textarea>
-            </label>
-            <button type="submit" class="btn btn-primary">Save Brand</button>
-            <div class="order-status" id="company-status"></div>
-          </form>
+        <div id="admin-status" class="admin-feedback" role="status" aria-live="polite">Verifying admin session…</div>
 
-          <form id="product-form" class="panel-lite">
-            <h3>Publish Product Listing</h3>
-            <input type="hidden" name="id" id="product-id" />
-            <label>
-              Category
-              <select name="category" id="product-category" required>
-                <option value="">Select Category</option>
-                <option value="laptop">Laptop</option>
-                <option value="gpu">GPU</option>
-                <option value="cpu">CPU</option>
-                <option value="hdd">HDD</option>
-                <option value="storage">Storage</option>
-                <option value="motherboard">Motherboard</option>
-                <option value="ram">RAM</option>
-                <option value="monitor">Monitor</option>
-                <option value="printer">Printer</option>
-                <option value="desktop">Desktop</option>
-                <option value="power">Power</option>
-                <option value="accessory">Accessory</option>
-              </select>
-            </label>
-            <label>
-              Brand
-              <select name="companyId" id="product-brand" required>
-                <option value="">Select Brand</option>
-              </select>
-            </label>
-            <label>
-              Listing Title
-              <input
-                type="text"
-                name="title"
-                placeholder="Lenovo Legion 7i 16&quot; RTX 4080"
-                required
-              />
-            </label>
-            <label>
-              Short Name
-              <input
-                type="text"
-                name="shortName"
-                placeholder="Legion 7i RTX 4080"
-                maxlength="80"
-              />
-            </label>
-            <label>
-              Price (EGP)
-              <input type="number" name="price" min="0" step="1" placeholder="45000" required />
-              <span class="field-hint">Shown across the storefront, cart, checkout, and order records.</span>
-            </label>
-            <label class="laptop-only">
-              GPU
-              <input type="text" name="gpu" placeholder="NVIDIA RTX 4080" />
-            </label>
-            <label class="laptop-only">
-              CPU
-              <input type="text" name="cpu" placeholder="Intel Core i9-13980HX" />
-            </label>
-            <label class="laptop-only">
-              RAM
-              <input type="text" name="ram" placeholder="32 GB DDR5" />
-            </label>
-            <label class="laptop-only">
-              Storage
-              <input type="text" name="storage" placeholder="1 TB NVMe SSD" />
-            </label>
-            <label class="laptop-only">
-              Display
-              <input type="text" name="display" placeholder="16&quot; QHD+ 240Hz" />
-            </label>
-            <label>
-              Warranty (years)
-              <input type="number" name="warranty" min="0" step="1" placeholder="2" />
-            </label>
-            <label>
-              Image Upload
-              <div class="upload-control">
-                <button type="button" class="btn btn-outline" id="image-upload-button">
-                  Upload &amp; Attach Image
-                </button>
-                <input type="file" id="image-file-input" accept="image/*" hidden />
-              </div>
-              <span class="field-hint">Images are resized and converted to WebP before upload. Source files can be up to 25 MB.</span>
-            </label>
-            <div id="image-preview" class="image-preview"></div>
-            <label>
-              Image URLs (comma separated or one per line)
-              <textarea
-                name="images"
-                rows="3"
-                placeholder="https://placehold.co/800x500?text=Front"
-              ></textarea>
-            </label>
-            <label>
-              Short Description
-              <textarea
-                name="description"
-                rows="3"
-                placeholder="Cooling upgrades, warranty notes, accessories…"
-              ></textarea>
-            </label>
-            <label>
-              Icecat Product ID (optional)
-              <input type="text" name="icecatId" placeholder="e.g. 85961948" />
-              <span class="field-hint">
-                If provided, specs are fetched from Icecat and merged into this product.
-              </span>
-            </label>
-            <label>
-              Manual Specs (optional)
-              <textarea
-                name="manualSpecs"
-                rows="4"
-                placeholder="Display: 1080p FHD, Battery: 56Wh, Weight: 1.6kg"
-              ></textarea>
-              <span class="field-hint">
-                Format: `Key: Value`, separated by commas.
-              </span>
-            </label>
-            <button type="submit" class="btn btn-primary">Publish Listing</button>
-            <button type="button" class="btn btn-outline" id="product-cancel" hidden>Cancel Edit</button>
-            <div class="order-status" id="product-status"></div>
-          </form>
-        </div>
-        <div class="admin-grid admin-management-grid">
-          <div class="panel-lite">
-            <h3>Brands on File</h3>
-            <ul id="company-list" class="chip-list"></ul>
+        <section data-admin-view-panel="catalog" aria-labelledby="admin-title">
+          <dl class="admin-metrics">
+            <div><dt>Active listings</dt><dd id="stat-admin-products">—</dd></div>
+            <div><dt>Brands</dt><dd id="stat-admin-brands">—</dd></div>
+            <div><dt>Open orders</dt><dd id="stat-admin-orders">—</dd></div>
+          </dl>
+          <section class="admin-surface" aria-labelledby="published-title">
+            <div class="admin-surface-heading">
+              <h2 id="published-title">Published products</h2>
+              <span id="catalog-count" class="admin-muted" aria-live="polite"></span>
+            </div>
+            <div class="admin-filters">
+              <label for="catalog-search">Search inventory
+                <input type="search" id="catalog-search" placeholder="Product name, model or brand" />
+              </label>
+              <label for="catalog-category-filter">Category
+                <select id="catalog-category-filter"><option value="">All categories</option></select>
+              </label>
+            </div>
+            <div class="admin-table-scroll">
+              <table class="admin-table admin-inventory-table" aria-labelledby="published-title">
+                <thead><tr><th scope="col">Listing</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Actual views</th><th scope="col">Actions</th></tr></thead>
+                <tbody id="catalog-body"><tr><td colspan="5" class="admin-empty">Loading inventory…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section data-admin-view-panel="brands" aria-labelledby="admin-title" hidden>
+          <div class="admin-brand-grid">
+            <section class="admin-surface" aria-labelledby="brand-list-title">
+              <div class="admin-surface-heading"><h2 id="brand-list-title">Brands on file</h2></div>
+              <ul id="company-list" class="admin-brand-list"></ul>
+            </section>
+            <form id="company-form" class="admin-surface admin-standalone-form">
+              <h2>Add brand</h2>
+              <label>Brand name <input type="text" name="name" placeholder="MSI, Dell, Razer…" required /></label>
+              <label>Brand overview <textarea name="description" rows="3"></textarea></label>
+              <button type="submit" class="admin-button admin-primary" disabled>Save brand</button>
+              <div class="admin-feedback" id="company-status" role="status"></div>
+            </form>
           </div>
-          <div class="panel-lite admin-catalog-table">
-            <h3>Published Products</h3>
-            <div class="table-scroll">
-              <table class="orders-table catalog-table">
-                <thead>
-                  <tr>
-                    <th>Listing</th>
-                    <th>Price</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="catalog-body"></tbody>
+        </section>
+
+        <section data-admin-view-panel="orders" aria-labelledby="admin-title" hidden>
+          <div class="admin-surface admin-order-workspace">
+            <div class="admin-filters">
+              <label for="order-status-filter">Order status
+                <select id="order-status-filter">
+                  <option value="">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </label>
+            </div>
+            <div class="admin-feedback" id="orders-status" role="status"></div>
+            <div id="orders-body" class="orders-workspace" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section data-admin-view-panel="users" aria-labelledby="admin-title" hidden>
+          <div class="admin-surface">
+            <div class="admin-filters">
+              <label for="user-search">Search users
+                <input type="search" id="user-search" placeholder="Username or name" />
+              </label>
+            </div>
+            <div class="admin-feedback" id="users-status" role="status"></div>
+            <div class="admin-table-scroll" tabindex="0" role="region" aria-label="User directory">
+              <table class="admin-table">
+                <thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Orders</th><th scope="col">Actions</th></tr></thead>
+                <tbody id="users-body"></tbody>
               </table>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
+    </div>
 
-      <section class="panel admin-section" data-admin-view-panel="orders" hidden>
-        <div class="admin-section-heading">
-          <div><p class="store-eyebrow">Orders</p><h2>Recent Orders</h2></div>
-          <p>Confirm customer details and move each order through its delivery status.</p>
+    <dialog class="admin-product-drawer" id="product-editor" aria-labelledby="product-editor-title">
+      <form id="product-form">
+        <div class="admin-drawer-heading">
+          <h2 id="product-editor-title">New listing</h2>
+          <button type="button" class="admin-button admin-close" data-close-editor aria-label="Close listing editor">×</button>
         </div>
-        <div class="admin-toolbar">
-          <label>
-            Filter by Status
-            <select id="order-status-filter">
-              <option value="">All</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </label>
-        </div>
-        <div class="order-status" id="orders-status"></div>
-        <div id="orders-body" class="orders-workspace" aria-live="polite"></div>
-      </section>
+        <div class="admin-drawer-body">
+          <input type="hidden" name="id" id="product-id" />
+          <fieldset class="admin-form-section">
+            <legend>Listing details</legend>
+            <div class="admin-form-grid">
+              <label class="admin-field-wide">Product name <input type="text" name="title" placeholder="Lenovo Legion 7i RTX 4080" autofocus required /></label>
+              <label>Brand <select name="companyId" id="product-brand" required><option value="">Select brand</option></select></label>
+              <label>Category
+                <select name="category" id="product-category" required>
+                  <option value="">Select category</option>
+                  <option value="laptop">Laptop</option>
+                  <option value="gpu">Graphics card</option>
+                  <option value="cpu">Processor</option>
+                  <option value="hdd">Hard drive</option>
+                  <option value="storage">Storage</option>
+                  <option value="motherboard">Motherboard</option>
+                  <option value="ram">Memory (RAM)</option>
+                  <option value="monitor">Monitor</option>
+                  <option value="printer">Printer</option>
+                  <option value="desktop">Desktop</option>
+                  <option value="power">Power</option>
+                  <option value="accessory">Accessory</option>
+                </select>
+              </label>
+              <label>Price (EGP) <input type="number" name="price" min="0" step="0.01" placeholder="45000" required aria-describedby="admin-price-help" /></label>
+              <label>Warranty (years) <input type="number" name="warranty" min="0" step="1" placeholder="2" /></label>
+              <p id="admin-price-help" class="admin-field-wide admin-muted">Enter 0 to display “Contact for price”.</p>
+              <label class="admin-field-wide">Short name <input type="text" name="shortName" maxlength="80" /></label>
+              <label class="admin-field-wide">Description <textarea name="description" rows="3"></textarea></label>
+            </div>
+          </fieldset>
 
-      <section class="panel admin-section" data-admin-view-panel="users" hidden>
-        <div class="admin-section-heading">
-          <div><p class="store-eyebrow">Customers</p><h2>User Directory</h2></div>
-          <p>Review account activity and order counts. Admin accounts remain protected.</p>
-        </div>
-        <div class="admin-toolbar">
-          <label>
-            Search Users
-            <input type="search" id="user-search" placeholder="username, name, or email" />
-          </label>
-        </div>
-        <div class="order-status" id="users-status"></div>
-        <div class="table-scroll">
-          <table class="orders-table">
-            <thead>
-              <tr>
-                <th>Username</th>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Orders</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="users-body"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+          <fieldset class="admin-form-section">
+            <legend>Hardware specs</legend>
+            <div class="admin-form-grid">
+              <label class="laptop-only">Processor <input type="text" name="cpu" /></label>
+              <label class="laptop-only">Graphics <input type="text" name="gpu" /></label>
+              <label class="laptop-only">Memory (RAM) <input type="text" name="ram" /></label>
+              <label class="laptop-only">Storage <input type="text" name="storage" /></label>
+              <label class="laptop-only admin-field-wide">Display <input type="text" name="display" /></label>
+              <label class="admin-field-wide">Icecat product ID <input type="text" name="icecatId" placeholder="Optional" /></label>
+              <label class="admin-field-wide">Manual specs <textarea name="manualSpecs" rows="3" placeholder="Battery: 56Wh, Weight: 1.6kg"></textarea></label>
+            </div>
+          </fieldset>
 
-    <footer class="site-footer">
-      <div class="footer-main">
-        <a href="/" class="footer-logo-link" aria-label="Nour Tech home">
-          <img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="footer-logo" loading="lazy" decoding="async" />
-        </a>
-        <div class="footer-socials">
-          <a
-            href="https://www.facebook.com/share/1BJq8qdpZs/"
-            class="footer-social"
-            aria-label="Facebook"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img src="/data/facebook.png" alt="" class="footer-social-icon footer-social-image" />
-          </a>
-          <a
-            href="https://x.com/"
-            class="footer-social"
-            aria-label="Twitter"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true">
-              <path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.6 22H3.5l7.3-8.3L1 2h6.3l4.3 5.7L18.9 2z" />
-            </svg>
-          </a>
-          <a
-            href="#"
-            class="footer-social"
-            id="footer-whatsapp-link"
-            aria-label="WhatsApp"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true">
-              <path d="M20 11.2C20 6.7 16.4 3 12 3S4 6.7 4 11.2c0 1.8.6 3.5 1.6 4.8L4.5 21l5-1.3c1.1.6 2.4.9 3.6.9 4.4 0 7.9-3.7 7.9-9.4zm-8 7.4c-1.1 0-2.2-.3-3.2-.9l-.4-.2-3 .8.8-3-.3-.4c-1-1.3-1.5-2.7-1.5-4.3 0-3.4 2.7-6.2 6.1-6.2s6.1 2.8 6.1 6.2-2.7 6.2-6.1 6.2zm3.4-4.6c-.2-.1-1.3-.6-1.5-.7s-.3-.1-.4.1-.5.7-.6.8-.2.2-.4.1c-.2-.1-.9-.3-1.7-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.3c.1-.1.1-.2.2-.3.1-.1 0-.2 0-.3 0-.1-.4-1-.6-1.4-.2-.4-.3-.3-.4-.3h-.3c-.1 0-.3 0-.4.2-.1.2-.6.6-.6 1.5s.6 1.7.7 1.8c.1.1 1.2 2 2.9 2.7 1.8.8 1.8.5 2.2.5.4-.1 1.3-.5 1.5-.9.2-.4.2-.8.1-.9-.1-.1-.2-.1-.4-.2z" />
-            </svg>
-          </a>
+          <fieldset class="admin-form-section">
+            <legend>Product photos</legend>
+            <div class="admin-photo-fields">
+              <div id="image-preview" class="image-preview"></div>
+              <button type="button" class="admin-button admin-upload" id="image-upload-button">+ Upload photos</button>
+              <input type="file" id="image-file-input" accept="image/*" multiple hidden />
+              <p class="admin-muted">The first photo is the main image. Add alternate angles or detail photos. Up to 25 MB per source file.</p>
+              <label>Image URLs <textarea name="images" rows="3" placeholder="One URL per line"></textarea></label>
+            </div>
+          </fieldset>
         </div>
-      </div>
-      <div class="footer-contact">
-        <p><strong>Sales Hotline:</strong> <span data-footer-contact="salesHotline">—</span></p>
-        <p>
-          <strong>WhatsApp:</strong>
-          <a href="#" id="footer-whatsapp-text-link" target="_blank" rel="noopener noreferrer">
-            <span data-footer-contact="whatsapp">—</span>
-          </a>
-        </p>
-        <p>
-          <strong>Email:</strong>
-          <a href="mailto:nourelemary28@gmail.com" data-footer-contact-email>nourelemary28@gmail.com</a>
-        </p>
-        <p><strong>Address:</strong> <span data-footer-contact="address">—</span></p>
-      </div>
-      <p class="footer-copy">Nour Tech &copy; <span id="year"></span>. Trusted hardware sourcing across MENA.</p>
-    </footer>
-
-    <script src="/store-shell.js?v=20260921-discovery" defer></script>
-    <script src="/auth.js" defer></script>
-    <script src="/cart-storage.js?v=20260921-discovery" defer></script>
-    <script src="/admin.js?v=20260813-image-compression" defer></script>
-    <script src="/footer.js?v=20260813-socials" defer></script>
-      <script src="/nav.js" defer></script>
-      <script src="/i18n.js?v=20260921-discovery" defer></script>
+        <div class="admin-drawer-actions">
+          <div class="admin-feedback" id="product-status" role="status"></div>
+          <button type="submit" class="admin-button admin-primary">Publish listing</button>
+          <button type="button" class="admin-button" data-close-editor>Cancel</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

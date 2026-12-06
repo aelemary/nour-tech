@@ -25,13 +25,19 @@ test('unsafe image protocols and malformed URLs fall back to the logo', () => {
 });
 test('offers exclude unknown, invalid and nonpositive prices and never invent a brand', () => {
   for (const price of [null, undefined, '', ' ', NaN, Infinity, -2, 0]) {
-    assert.equal(seo.productSchema({ ...product, price }).offers, undefined);
+    assert.equal(seo.productSchema({ ...product, price }), null);
     assert.equal(seo.priceLabel(price), 'Contact for price');
   }
   const data = seo.productSchema({ ...product, company: null });
   assert.equal(data.brand, undefined);
   assert.equal(data.offers.priceCurrency, 'EGP');
   assert.equal(data.offers.price, 20000);
+});
+test('product image URLs exclude placeholders and unsafe URLs and preserve gallery order', () => {
+  const listing = { ...product, images: ['/data/nourtechsmall.png', '/front.webp', '/front.webp#view', 'javascript:bad', '/ports.webp'] };
+  assert.deepEqual(seo.productSchema(listing).image, [
+    'https://nourtecheg.com/front.webp', 'https://nourtecheg.com/ports.webp',
+  ]);
 });
 test('server cards contain real links and escaped text', () => {
   const html = seo.renderCards([product]);

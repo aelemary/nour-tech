@@ -1,5 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash, createHmac } = require('node:crypto');
 const { products } = require('../fixtures');
 process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL = 'https://database.invalid';
@@ -8,25 +9,125 @@ process.env.SESSION_SECRET = 'test-only';
 const realFetch = global.fetch;
 let rows = products;
 let failed = false;
+let orderRows = [];
+let allowCatalogRemoval = false;
 const offsets = [];
+const recordedVisitors = new Map();
+const viewRequests = [];
 // Only the server's database transport is replaced; requests exercise real HTTP routes.
 global.fetch = async (url, options) => {
   if (!String(url).startsWith('https://database.invalid/')) throw new Error('Unexpected external request');
-  assert.equal(options.method, 'GET', 'integration tests must never mutate data');
+  const request = new URL(url);
+  const params = request.searchParams;
+  if (request.pathname === '/rest/v1/rpc/record_product_view') {
+    assert.equal(options.method, 'POST');
+    const { p_product_id: id, p_visitor_hash: hash } = JSON.parse(options.body);
+    viewRequests.push({ id, hash });
+    if (!rows.some(product => product.id === id)) return Response.json(null);
+    const visitors = recordedVisitors.get(id) || new Set();
+    if (hash !== null) {
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      visitors.add(hash);
+      recordedVisitors.set(id, visitors);
+    }
+    return Response.json(visitors.size);
+  }
+  if (options.method === 'DELETE') {
+    assert.ok(allowCatalogRemoval);
+    assert.equal(request.pathname, '/rest/v1/products');
+    assert.equal(options.headers.Prefer, 'return=representation');
+    const id = params.get('id')?.slice(3);
+    const deleted = rows.find(product => product.id === id && (!params.has('type') || params.get('type') === `eq.${product.type}`));
+    if (!deleted) return Response.json([]);
+    rows = rows.filter(product => product !== deleted);
+    for (const order of orderRows) {
+      for (const item of order.order_items) {
+        if (item.product_id === id) item.product_id = null;
+      }
+    }
+    return Response.json([{ id }]);
+  }
+  assert.equal(options.method, 'GET', 'database writes must use the explicit in-memory fixture');
   if (failed) return new Response('Fixture database unavailable', { status: 503 });
-  const params = new URL(url).searchParams;
+  if (request.pathname === '/rest/v1/orders') return Response.json(orderRows);
   let selected = rows;
   if (params.has('id')) selected = selected.filter(p => params.get('id').includes(p.id));
   if (params.has('type')) selected = selected.filter(p => `eq.${p.type}` === params.get('type'));
   const offset = Number(params.get('offset') || 0);
   offsets.push(offset);
-  return Response.json(selected.slice(offset, offset + Number(params.get('limit') || 500)));
+  const page = selected.slice(offset, offset + Number(params.get('limit') || 500));
+  const withViews = params.get('select')?.includes('product_view_totals');
+  return Response.json(withViews ? page.map(product => ({
+    ...product, product_view_totals: { view_count: recordedVisitors.get(product.id)?.size || 0 },
+  })) : page);
 };
 const server = require('../../server');
 let origin;
 before(async () => { await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); origin = `http://127.0.0.1:${server.address().port}`; });
 after(async () => { await new Promise(resolve => server.close(resolve)); global.fetch = realFetch; });
 const get = (path, options) => realFetch(origin + path, options);
+
+function adminHeaders() {
+  const header = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    sub: 'test-admin', username: 'fixture', role: 'admin', exp: Math.floor(Date.now() / 1000) + 60,
+  })).toString('base64url');
+  const signature = createHmac('sha256', 'test-only').update(`${header}.${payload}`).digest('base64url');
+  return { cookie: `sessionId=${header}.${payload}.${signature}` };
+}
+
+test('product view display stays separate from the count and deduplicates a returning browser', async () => {
+  const id = products[0].id;
+  const endpoint = `/api/product-views/${id}`;
+  const actualMode = process.env.PRODUCT_VIEW_DISPLAY === 'actual';
+  const seed = 1000 + createHash('sha256').update(id).digest().readUInt32BE() % 4001;
+  const assertMetric = async (response, actualViews) => {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const metric = await response.json();
+    assert.deepEqual(Object.keys(metric).sort(), ['mode', 'value']);
+    if (actualMode) {
+      assert.deepEqual(metric, { mode: 'actual', value: actualViews });
+    } else {
+      assert.equal(metric.mode, 'boosted');
+      const noise = metric.value - seed - 7 * actualViews;
+      assert.ok(noise >= 1 && noise <= 20);
+    }
+  };
+  try {
+    const first = await get(endpoint, { method: 'POST' });
+    const cookie = first.headers.get('set-cookie');
+    assert.match(cookie, /^nourProductViewer=[a-f0-9-]+; Path=\/api\/product-views;/);
+    assert.match(cookie, /HttpOnly; SameSite=Strict/);
+    await assertMetric(first, 1);
+
+    const returning = await get(endpoint, {
+      method: 'POST', headers: { cookie: cookie.split(';')[0], 'sec-fetch-site': 'same-origin' },
+    });
+    assert.equal(returning.headers.get('set-cookie'), null);
+    await assertMetric(returning, 1);
+    assert.equal(viewRequests[0].hash, viewRequests[1].hash);
+    await assertMetric(await get(endpoint, { method: 'POST' }), 2);
+    await assertMetric(await get(endpoint, { method: 'POST', headers: adminHeaders() }), 2);
+    assert.equal(viewRequests.at(-1).hash, null);
+
+    const crossSite = await get(endpoint, { method: 'POST', headers: { 'sec-fetch-site': 'cross-site' } });
+    assert.equal(crossSite.status, 403);
+    assert.equal(viewRequests.length, 4);
+    assert.equal((await get('/api/product-views/invalid', { method: 'POST' })).status, 404);
+    assert.equal((await get('/api/product-views/44444444-4444-4444-8444-444444444444', { method: 'POST' })).status, 404);
+
+    const publicCatalog = await (await get('/api/products')).json();
+    assert.ok(publicCatalog.every(product => !Object.hasOwn(product, 'actualViews')));
+    assert.equal((await get('/api/products?view=admin')).status, 401);
+    const adminCatalog = await (await get('/api/products?view=admin', { headers: adminHeaders() })).json();
+    assert.equal(adminCatalog.find(product => product.id === id).actualViews, 2);
+    assert.equal(adminCatalog.find(product => product.id === products[1].id).actualViews, 0);
+  } finally {
+    recordedVisitors.clear();
+    viewRequests.length = 0;
+  }
+});
 
 test('home and category expose product names and links without JavaScript', async () => {
   for (const path of ['/', '/category.html?type=laptop']) {
@@ -46,6 +147,13 @@ test('category facets filter initial HTML and are noindex with a clean canonical
   assert.match(body, /Test Graphics Card/);
   assert.ok(!body.includes('Test Laptop'));
 });
+test('empty or invalid facets do not noindex a public category', async () => {
+  const response = await get('/category.html?type=laptop&brand=&search=%20&minPrice=no-price');
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  const html = await response.text();
+  assert.match(html, /name="robots" content="index, follow/);
+  assert.match(html, /Test Laptop &amp; Studio/);
+});
 test('product HTML, canonical, schema and EGP price agree', async () => {
   const response = await get(`/laptop.html?id=${products[0].id}&tracking=example`);
   const html = await response.text();
@@ -57,8 +165,41 @@ test('product HTML, canonical, schema and EGP price agree', async () => {
   assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
   assert.ok(!html.includes('tracking=example'));
 });
+test('price-on-request products stay indexable without an invalid rich-result Product node', async () => {
+  const response = await get(`/laptop.html?id=${products[2].id}`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  const html = await response.text();
+  assert.match(html, /name="robots" content="index, follow/);
+  assert.match(html, /Contact for price/);
+  const data = JSON.parse(html.match(/id="product-structured-data" type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(data['@graph'].map(item => item['@type']), ['BreadcrumbList']);
+});
 test('missing and invalid products return real 404s', async () => {
   for (const id of ['', 'invalid', '44444444-4444-4444-8444-444444444444']) assert.equal((await get(`/laptop.html?id=${id}`)).status, 404);
+});
+test('admin product removal updates the catalog and retains historical order line details', async () => {
+  const [{ id, title, price }, gpu] = products;
+  const path = `/api/products/${id}`;
+  const headers = adminHeaders();
+  orderRows = [{
+    id: 'fixture-order', status: 'confirmed',
+    order_items: [{ product_id: id, product_title: title, quantity: 2, unit_price: price }],
+  }];
+  allowCatalogRemoval = true;
+  try {
+    assert.equal((await get(path, { method: 'DELETE' })).status, 401);
+    assert.equal((await get(`/api/laptops/${gpu.id}`, { method: 'DELETE', headers })).status, 404);
+    assert.equal((await get(path, { method: 'DELETE', headers })).status, 200);
+    assert.equal((await get(path, { method: 'DELETE', headers })).status, 404);
+    assert.equal((await get(`/laptop.html?id=${id}`)).status, 404);
+    const [order] = await (await get('/api/orders', { headers })).json();
+    assert.deepEqual(order.items, [{ productId: null, productTitle: title, quantity: 2, unitPrice: price, product: null }]);
+  } finally {
+    rows = products;
+    orderRows = [];
+    allowCatalogRemoval = false;
+  }
 });
 test('sitemap paginates beyond the database row limit without fabricated modification dates', async () => {
   rows = Array.from({ length: 1001 }, (_, i) => ({ ...products[0], id: `11111111-1111-4111-8111-${String(i).padStart(12, '0')}` }));
@@ -71,13 +212,21 @@ test('sitemap paginates beyond the database row limit without fabricated modific
     assert.ok(!xml.includes('<lastmod>'));
   } finally { rows = products; }
 });
-test('merchant feed skips unknown prices and does not invent manufacturer identifiers', async () => {
-  const response = await get('/merchant-feed.xml'); const xml = await response.text();
-  assert.match(response.headers.get('content-type'), /application\/xml/);
-  assert.match(xml, /35000.00 EGP/);
-  assert.ok(!xml.includes(products[2].id));
-  assert.ok(!xml.includes('<g:mpn>'));
-  assert.match(xml, /Test Laptop &amp; Studio/);
+test('merchant feed includes distinct additional photos and skips unpriced or photo-less offers', async () => {
+  const noPhotoId = '44444444-4444-4444-8444-444444444444';
+  rows = [...products, { ...products[0], id: noPhotoId, images: ['/data/nourtechsmall.png'] }];
+  try {
+    const response = await get('/merchant-feed.xml'); const xml = await response.text();
+    assert.match(response.headers.get('content-type'), /application\/xml/);
+    assert.match(xml, /35000.00 EGP/);
+    assert.ok(!xml.includes(products[2].id));
+    assert.ok(!xml.includes(noPhotoId));
+    assert.ok(!xml.includes('<g:mpn>'));
+    assert.match(xml, /Test Laptop &amp; Studio/);
+    assert.match(xml, /<g:image_link>https:\/\/nourtecheg.com\/hero-laptop-studio.webp<\/g:image_link>/);
+    assert.deepEqual([...xml.matchAll(/<g:additional_image_link>(.*?)<\/g:additional_image_link>/g)].map(match => match[1]),
+      ['https://nourtecheg.com/hero-hardware-studio.webp']);
+  } finally { rows = products; }
 });
 test('crawler resources have text MIME types, public access, and private page noindex headers', async () => {
   const robots = await get('/robots.txt');

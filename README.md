@@ -20,6 +20,7 @@ Do not commit `.env` files or service-role keys. If a service key is exposed, ro
 - `OLD_SUPABASE_URL`: Optional legacy Supabase project used only to read contact details.
 - `OLD_SUPABASE_SERVICE_KEY`: Server-only key for the legacy contact source.
 - `SESSION_SECRET`: Long random value used to sign login cookies. Set the same value on every deployment instance.
+- `PRODUCT_VIEW_DISPLAY`: Defaults to `boosted` for the storefront's launch popularity score. Set it to `actual` to display recorded views with the Views label. The admin dashboard always uses the recorded count.
 - `ICECAT_API_TOKEN`: Icecat API token.
 - `ICECAT_CONTENT_TOKEN`: Icecat content token, when required by the account.
 - `ICECAT_SHOPNAME`: Icecat shop or username value.
@@ -33,7 +34,9 @@ Do not commit `.env` files or service-role keys. If a service key is exposed, ro
 
 Products are stored in one `products` table and differentiated by `type`. Shared listing fields live directly on the product, while flexible manual, Icecat, and imported specifications live in `specs_raw` as JSONB. Brands, users, contact details, orders, and order items use their own tables.
 
-The storefront displays prices in EGP. Orders retain each product's unit price at the time of submission, while the team confirms availability and delivery details with the customer after submission.
+The storefront displays prices in EGP. Orders retain the product title and unit price when submitted. Apply [the order history migration](migrations/20261206_preserve_order_items_on_product_removal.sql) to the active Supabase database before deploying the listing removal change. It backfills historical titles and lets a product be removed without deleting its order items.
+
+Apply [the product views migration](migrations/20261206200000_add_product_views.sql) to enable view tracking. A visible product page counts at most once per browser cookie per 24 hours, excluding signed-in admins. The launch display uses a stable per-product starting value from 1,000 to 5,000, plus seven times the recorded count and a fresh random value from 1 to 20. Switching the setting to `actual` keeps the accumulated counts.
 
 ## Development
 

@@ -57,6 +57,9 @@ const ORDER_NOTIFICATION_EMAILS = (process.env.ORDER_NOTIFICATION_EMAILS ||
   .map((email) => email.trim())
   .filter(Boolean);
 const SITE_URL = "https://nourtecheg.com";
+const PRODUCT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PRODUCT_VIEW_COOKIE = "nourProductViewer";
+const SHOW_ACTUAL_PRODUCT_VIEWS = process.env.PRODUCT_VIEW_DISPLAY === "actual";
 
 function sanitizeFilename(name) {
   return name
@@ -134,7 +137,7 @@ async function serveSitemap(res) {
 
 async function serveProductPage(res, productId) {
   const id = String(productId || "").trim();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+  if (!PRODUCT_ID_PATTERN.test(id)) {
     sendText(res, 404, "Product not found");
     return;
   }
@@ -151,11 +154,11 @@ async function serveProductPage(res, productId) {
     : `${productName} from Nour Tech Egypt. Compare its EGP price, detailed specifications, warranty, and delivery anywhere in Egypt.`;
   const description = truncateText(descriptionSource, 180);
   const canonical = `${SITE_URL}/laptop.html?id=${encodeURIComponent(product.id)}`;
-  const image = absoluteProductImage(product.images?.[0]);
+  const image = seo.productImageUrls(product)[0];
   const structuredData = { "@context": "https://schema.org", "@graph": [
     seo.productSchema(product),
     seo.breadcrumbs([["Home", `${SITE_URL}/`], [product.type === "gpu" ? "Graphics cards" : "Laptops", `${SITE_URL}/category.html?type=${product.type === "gpu" ? "gpu" : "laptop"}`], [product.title, canonical]]),
-  ] };
+  ].filter(Boolean) };
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
     .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
   sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }), product), "text/html; charset=utf-8");
@@ -175,7 +178,8 @@ async function serveCategoryPage(res, searchParams) {
       ? "Buy graphics cards in Egypt from Nour Tech. Compare GPU brands, EGP prices, and detailed specifications."
       : "Browse laptops and graphics cards in Egypt from Nour Tech. Compare brands, prices in EGP, and detailed specifications.";
   const canonical = category ? `${SITE_URL}/category.html?type=${category}` : `${SITE_URL}/category.html`;
-  const hasFacet = Boolean(searchParams.get("search") || searchParams.getAll("brand").length || searchParams.get("minPrice") || searchParams.get("maxPrice"));
+  const facets = seo.readCatalogFacets(searchParams);
+  const hasFacet = Boolean(facets.search || facets.brands.length || facets.minPrice !== null || facets.maxPrice !== null);
   const products = (await fetchProducts()).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
   const filtered = seo.filterCatalog(products, searchParams);
   const heading = category === "laptop" ? "Laptops in Egypt" : category === "gpu" ? "Graphics cards in Egypt" : "Laptops & graphics cards";
@@ -201,10 +205,6 @@ async function serveHomePage(res) {
   sendText(res, 200, seo.bootstrap(template, products), "text/html; charset=utf-8");
 }
 
-function absoluteProductImage(image) {
-  return seo.imageUrl(image);
-}
-
 function productFeedDescription(product) {
   return String(product.description || product.shortName || product.title || "")
     .replace(/\s+/g, " ")
@@ -217,11 +217,13 @@ async function serveMerchantFeed(res) {
   const items = products
     .filter((product) => ["laptop", "gpu"].includes(String(product.type || "").toLowerCase()))
     .filter((product) => seo.hasPrice(product.price))
-    .map((product) => {
-      const url = new URL("/laptop.html", SITE_URL);
-      url.searchParams.set("id", product.id);
+    .flatMap((product) => {
+      const [primaryImage, ...additionalImages] = seo.productImageUrls(product);
+      if (!primaryImage) return [];
       const brand = product.company?.name;
-      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(productFeedDescription(product))}</g:description><g:link>${escapeXml(url.href)}</g:link><g:image_link>${escapeXml(absoluteProductImage(product.images?.[0]))}</g:image_link><g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
+      const gallery = additionalImages.slice(0, 10)
+        .map((url) => `<g:additional_image_link>${escapeXml(url)}</g:additional_image_link>`).join("");
+      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(productFeedDescription(product))}</g:description><g:link>${escapeXml(seo.productUrl(product))}</g:link><g:image_link>${escapeXml(primaryImage)}</g:image_link>${gallery}<g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
     })
     .join("");
   const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>In-stock laptops and graphics cards from Nour Tech Egypt</description>${items}</channel></rss>`;
@@ -255,6 +257,64 @@ function serializeCookie(name, value, options = {}) {
   if (options.sameSite) cookie += `; SameSite=${options.sameSite}`;
   if (options.secure) cookie += "; Secure";
   return cookie;
+}
+
+async function recordProductView(req, reply, productId, cookies, session) {
+  const headers = { "Cache-Control": "no-store" };
+  if (!PRODUCT_ID_PATTERN.test(productId)) {
+    reply(404, { error: "Product not found" }, headers);
+    return;
+  }
+  const fetchSite = req.headers["sec-fetch-site"];
+  const origin = req.headers.origin;
+  if ((fetchSite && fetchSite !== "same-origin") ||
+      (origin && ![`https://${req.headers.host}`, `http://${req.headers.host}`].includes(origin))) {
+    reply(403, { error: "Product views must come from the storefront." }, headers);
+    return;
+  }
+
+  const shouldRecord = session?.role !== "admin";
+  const previousVisitor = cookies[PRODUCT_VIEW_COOKIE];
+  const hasVisitor = PRODUCT_ID_PATTERN.test(previousVisitor || "");
+  const visitor = hasVisitor ? previousVisitor : crypto.randomUUID();
+  const visitorHash = shouldRecord ? crypto.createHash("sha256").update(visitor.toLowerCase()).digest("hex") : null;
+  let recordedViews;
+  try {
+    recordedViews = await sb("rpc/record_product_view", {
+      method: "POST",
+      body: { p_product_id: productId, p_visitor_hash: visitorHash },
+    });
+  } catch (error) {
+    console.error("Product views unavailable", { code: error.code, status: error.status });
+    reply(503, { error: "Product views are temporarily unavailable." }, headers);
+    return;
+  }
+  if (recordedViews == null) {
+    reply(404, { error: "Product not found" }, headers);
+    return;
+  }
+  const count = Number(recordedViews);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    reply(503, { error: "Product views are temporarily unavailable." }, headers);
+    return;
+  }
+  if (shouldRecord && !hasVisitor) {
+    headers["Set-Cookie"] = serializeCookie(PRODUCT_VIEW_COOKIE, visitor, {
+      path: "/api/product-views",
+      maxAge: 60 * 60 * 24 * 30,
+      sameSite: "Strict",
+      httpOnly: true,
+      secure: Boolean(req.socket?.encrypted || req.headers["x-forwarded-proto"] === "https"),
+    });
+  }
+  if (SHOW_ACTUAL_PRODUCT_VIEWS) {
+    reply(200, { value: count, mode: "actual" }, headers);
+    return;
+  }
+  const productHash = crypto.createHash("sha256").update(productId.toLowerCase()).digest();
+  const seed = 1000 + (productHash.readUInt32BE() % 4001);
+  const boost = crypto.randomInt(1, 21);
+  reply(200, { value: seed + 7 * count + boost, mode: "boosted" }, headers);
 }
 
 function base64UrlEncode(input) {
@@ -368,7 +428,7 @@ function orderConfirmationHtml(order) {
     .map((item) => {
       const quantity = Math.max(1, Number(item.quantity) || 1);
       const unitPrice = item.unitPrice;
-      const itemTitle = item.product?.shortName || item.product?.title || "Nour Tech item";
+      const itemTitle = item.product?.shortName || item.productTitle || item.product?.title || "Nour Tech item";
       return `<tr>
         <td style="padding:14px 0;border-bottom:1px solid #dce7ef;color:#163a5c;font-weight:700;line-height:1.45;">${escapeHtml(itemTitle)}</td>
         <td style="padding:14px 0 14px 14px;border-bottom:1px solid #dce7ef;color:#5d738a;text-align:center;white-space:nowrap;">${quantity}</td>
@@ -445,7 +505,7 @@ function orderNotificationHtml(order) {
   const items = orderItems
     .map((item) => {
       const quantity = Math.max(1, Number(item.quantity) || 1);
-      const title = item.product?.shortName || item.product?.title || "Nour Tech item";
+      const title = item.product?.shortName || item.productTitle || item.product?.title || "Nour Tech item";
       return `<li style="margin:0 0 8px;line-height:1.5;"><strong>${escapeHtml(title)}</strong> &times; ${quantity} — ${escapeHtml(formatOrderCurrency(Number(item.unitPrice) * quantity))}</li>`;
     })
     .join("");
@@ -544,6 +604,7 @@ async function sb(pathname, { method = "GET", params = {}, headers = {}, body } 
     const text = await response.text();
     const err = new Error(text || `Supabase request failed with status ${response.status}`);
     err.status = response.status;
+    try { err.code = JSON.parse(text)?.code; } catch (_) { /* The upstream response may be plain text. */ }
     throw err;
   }
   if (response.status === 204) return null;
@@ -604,45 +665,6 @@ async function storeImage(finalName, base64Payload, mime) {
     throw err;
   }
   return `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_STORAGE_BUCKET}/${finalName}`;
-}
-
-function extractStoragePath(url) {
-  if (!SUPABASE_STORAGE_BUCKET || !url) return null;
-  const prefix = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_STORAGE_BUCKET}/`;
-  if (!url.startsWith(prefix)) return null;
-  return url.slice(prefix.length);
-}
-
-async function deleteStoredImage(url) {
-  if (!SUPABASE_STORAGE_BUCKET) {
-    if (url && url.startsWith("/uploads/")) {
-      const relative = url.replace(/^\/?uploads\//, "");
-      try {
-        await fs.unlink(path.join(UPLOAD_DIR, relative));
-      } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-      }
-    }
-    return;
-  }
-  const objectPath = extractStoragePath(url);
-  if (!objectPath) return;
-  const response = await fetch(
-    `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath}`,
-    {
-      method: "DELETE",
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-      },
-    }
-  );
-  if (!response.ok && response.status !== 404) {
-    const text = await response.text();
-    const err = new Error(text || "Failed to delete image from Supabase Storage");
-    err.status = response.status;
-    throw err;
-  }
 }
 
 function mapCompany(record) {
@@ -1031,6 +1053,9 @@ function mapProduct(record, type) {
   product.ram = legacySpecs.ram || "";
   product.storage = legacySpecs.storage || "";
   product.display = legacySpecs.display || "";
+  if (Object.hasOwn(record, "product_view_totals")) {
+    product.actualViews = Number(record.product_view_totals?.view_count ?? 0);
+  }
   return product;
 }
 
@@ -1139,11 +1164,11 @@ async function fetchContact() {
   };
 }
 
-async function fetchProducts({ ids = [], category = "", companyId = "" } = {}) {
+async function fetchProducts({ ids = [], category = "", companyId = "", includeViews = false } = {}) {
   const normalizedCategory = normalizeProductType(category);
   const params = {
-    select:
-      "id,type,brand_id,title,short_name,price,description,images,warranty,specs_raw,created_at,brands(*)",
+    select: "id,type,brand_id,title,short_name,price,description,images,warranty,specs_raw,created_at,brands(*)" +
+      (includeViews ? ",product_view_totals(view_count)" : ""),
     order: "title.asc,id.asc",
   };
   if (ids.length) {
@@ -1159,7 +1184,15 @@ async function fetchProducts({ ids = [], category = "", companyId = "" } = {}) {
   // Explicit pagination avoids Supabase's default row cap silently hiding products.
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
-    const page = await sb("products", { params: { ...params, limit: pageSize, offset } });
+    let page;
+    try {
+      page = await sb("products", { params: { ...params, limit: pageSize, offset } });
+    } catch (error) {
+      if (includeViews && ["PGRST200", "42P01"].includes(error.code)) {
+        return fetchProducts({ ids, category, companyId });
+      }
+      throw error;
+    }
     records.push(...(page || []));
     if (!page || page.length < pageSize) break;
   }
@@ -1178,6 +1211,7 @@ async function hydrateOrders(records = []) {
   return records.map((order) => {
     const items = (order.order_items || []).map((item) => ({
       productId: item.product_id,
+      productTitle: item.product_title || productMap.get(item.product_id)?.title || null,
       quantity: item.quantity || 1,
       unitPrice:
         item.unit_price == null ? productMap.get(item.product_id)?.price ?? null : Number(item.unit_price),
@@ -1331,36 +1365,17 @@ async function handleApi(req, res, pathname, searchParams) {
         }
         if (method === "DELETE" && slug) {
           if (!requireAuth(req, res, session, { admin: true })) return;
-          const removedProductIds = new Set();
-          const removedImages = [];
-          const rows = await sb("products", {
-            params: { select: "id,images", brand_id: `eq.${slug}` },
-          });
-          (rows || []).forEach((row) => {
-            if (row.id) removedProductIds.add(row.id);
-            if (row.images) {
-              const images = Array.isArray(row.images) ? row.images : [row.images];
-              images.filter(Boolean).forEach((image) => removedImages.push(image));
-            }
-          });
-          if (removedProductIds.size) {
-            await sb("products", {
-              method: "DELETE",
-              params: { id: `in.(${Array.from(removedProductIds).join(",")})` },
-            });
-          }
+          await sb("products", { method: "DELETE", params: { brand_id: `eq.${slug}` } });
           await sb("brands", { method: "DELETE", params: { id: `eq.${slug}` } });
-          for (const image of removedImages) {
-            try {
-              await deleteStoredImage(image);
-            } catch (error) {
-              console.error("Failed to delete stored image", image, error.message);
-            }
-          }
           reply(200, { success: true });
           return;
         }
         break;
+      }
+      case "product-views": {
+        if (method !== "POST" || !slug || segments.length !== 3) break;
+        await recordProductView(req, reply, slug, cookies, session);
+        return;
       }
       case "products":
       case "laptops": {
@@ -1384,11 +1399,14 @@ async function handleApi(req, res, pathname, searchParams) {
             searchParams.get("category") || searchParams.get("type") || forcedCategory
           );
           const companyId = searchParams.get("companyId") || "";
-          const cardView = searchParams.get("view") === "card";
+          const view = searchParams.get("view");
+          const adminView = view === "admin";
+          if (adminView && !requireAuth(req, res, session, { admin: true })) return;
           const products = await fetchProducts({
             ids: idsRaw,
             category,
             companyId,
+            includeViews: adminView,
           });
           const results = filterProducts(products, {
             search: searchParams.get("search") || "",
@@ -1396,7 +1414,8 @@ async function handleApi(req, res, pathname, searchParams) {
             category,
             ids: idsRaw.length ? idsRaw : null,
           });
-          reply(200, cardView ? results.map(productCardData) : results);
+          reply(200, view === "card" ? results.map(productCardData) : results,
+            adminView ? { "Cache-Control": "no-store" } : {});
           return;
         }
         if (method === "POST") {
@@ -1630,25 +1649,24 @@ async function handleApi(req, res, pathname, searchParams) {
         }
         if (method === "DELETE" && slug) {
           if (!requireAuth(req, res, session, { admin: true })) return;
-          const current = await sb("products", { params: { select: "id", id: `eq.${slug}` } });
-          if (!current.length) {
+          let removed;
+          try {
+            // Image URLs can be shared by multiple listings. Remove only the catalog row.
+            removed = await sb("products", {
+              method: "DELETE",
+              params: { select: "id", id: `eq.${slug}`, type: forcedCategory ? `eq.${forcedCategory}` : undefined },
+              headers: { Prefer: "return=representation" },
+            });
+          } catch (error) {
+            if (error.code === "23503") {
+              reply(409, { error: "This listing is still linked to another database record." });
+              return;
+            }
+            throw error;
+          }
+          if (!removed?.length) {
             reply(404, { error: "Product not found" });
             return;
-          }
-          const records = await sb("products", {
-            params: { select: "id,images", id: `eq.${slug}` },
-          });
-          const record = records?.[0];
-          await sb("products", { method: "DELETE", params: { id: `eq.${slug}` } });
-          if (record?.images) {
-            const images = Array.isArray(record.images) ? record.images : [record.images];
-            for (const image of images.filter(Boolean)) {
-              try {
-                await deleteStoredImage(image);
-              } catch (error) {
-                console.error("Failed to delete stored image", image, error.message);
-              }
-            }
           }
           reply(200, { success: true });
           return;

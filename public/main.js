@@ -40,11 +40,12 @@ function escapeHtml(value = "") {
 }
 
 function formatPrice(price, currency = "EGP") {
-  if (price == null || !Number.isFinite(Number(price))) return "Contact for price";
+  if (!Number.isFinite(Number(price)) || Number(price) <= 0) return "Contact for price";
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(price));
 }
 

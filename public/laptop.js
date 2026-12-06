@@ -54,6 +54,11 @@ function updateProductSeo(product) {
   canonical.href = canonicalUrl.href;
 
   let structuredData = document.getElementById("product-structured-data");
+  const price = Number(product.price);
+  if (!Number.isFinite(price) || price <= 0) {
+    structuredData?.remove();
+    return;
+  }
   if (!structuredData) {
     structuredData = document.createElement("script");
     structuredData.id = "product-structured-data";
@@ -72,7 +77,7 @@ function updateProductSeo(product) {
       "@type": "Offer",
       url: canonicalUrl.href,
       priceCurrency: product.currency || "EGP",
-      price: Number(product.price),
+      price,
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
     },
@@ -387,11 +392,12 @@ function showStatus(message, type = "success") {
 }
 
 function formatPrice(price, currency = "EGP") {
-  if (price == null || !Number.isFinite(Number(price))) return "Contact us for price";
+  if (!Number.isFinite(Number(price)) || Number(price) <= 0) return "Contact us for price";
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(price));
 }
 
@@ -443,6 +449,7 @@ function renderProduct(product) {
     </div>
     <aside class="panel detail-purchase">
       <p class="detail-price">${escapeHtml(formatPrice(product.price, product.currency))}</p>
+      <p class="field-hint" id="product-view-count" data-i18n-ignore hidden></p>
       <h2>Ready to buy?</h2>
       <p class="field-hint">
         All listed products are in stock. We deliver across Egypt in 0–2 business days: EGP 100 in Cairo/Giza and EGP 200 elsewhere. We confirm your delivery details with you before dispatch.
@@ -541,6 +548,45 @@ function attachPurchaseActions(product) {
   }
 }
 
+function trackProductViews(productId) {
+  const metric = document.getElementById("product-view-count");
+  let displayedViews;
+
+  function render() {
+    if (!displayedViews) return;
+    const arabic = document.documentElement.lang.startsWith("ar");
+    const formatted = new Intl.NumberFormat(arabic ? "ar-EG" : "en-EG").format(displayedViews.value);
+    const popularity = displayedViews.mode === "boosted";
+    const label = arabic
+      ? (popularity ? "مؤشر الاهتمام" : "المشاهدات")
+      : (popularity ? "Popularity score" : "Views");
+    metric.textContent = `${label} · ${formatted}`;
+    metric.hidden = false;
+  }
+
+  async function refreshWhenVisible() {
+    if (document.visibilityState !== "visible") {
+      document.addEventListener("visibilitychange", refreshWhenVisible, { once: true });
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/product-views/${encodeURIComponent(productId)}`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (!response.ok) return;
+      displayedViews = await response.json();
+      render();
+    } catch (_) { /* View tracking is optional for the product page. */ }
+  }
+
+  document.addEventListener("nour:languagechange", render);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) refreshWhenVisible();
+  });
+  refreshWhenVisible();
+}
+
 async function init() {
   setYear();
   updateCartCount();
@@ -559,6 +605,7 @@ async function init() {
     updateProductSeo(product);
     renderProduct(product);
     attachPurchaseActions(product);
+    trackProductViews(product.id);
   } catch (error) {
     console.error(error);
     if (!layout.querySelector(".detail-title")) layout.innerHTML = `<div class="toast error">We couldn't load this product. Please try again or <a href="/contact.html">contact us</a>.</div>`;

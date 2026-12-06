@@ -10,6 +10,11 @@ const state = {
 };
 let bootstrapped = false;
 let editingProductId = null;
+const adminViews = { catalog: "Inventory", brands: "Brands", orders: "Orders", users: "Users" };
+
+function productEditor() {
+  return document.getElementById("product-editor");
+}
 
 function redirectToLogin() {
   const target = `/login.html?next=${encodeURIComponent("/admin.html")}`;
@@ -18,19 +23,20 @@ function redirectToLogin() {
 
 function handleAuthChange(user) {
   if (!user) {
-    showStatus("company-status", "Please sign in as an admin to access the dashboard.", "error");
-    showStatus("users-status", "Authentication required.", "error");
+    showStatus("admin-status", "Please sign in as an admin to access the dashboard.", "error");
     redirectToLogin();
     return;
   }
   if (user.role !== "admin") {
-    showStatus("company-status", "Admin access only.", "error");
-    showStatus("users-status", "Admin access only.", "error");
+    showStatus("admin-status", "Admin access only.", "error");
     window.setTimeout(() => {
       window.location.replace("/");
     }, 1200);
     return;
   }
+  const identity = document.getElementById("admin-identity");
+  identity.textContent = user.fullName || user.username || "Admin";
+  identity.hidden = false;
   if (!bootstrapped) {
     bootstrapped = true;
     bootstrap();
@@ -75,19 +81,13 @@ async function fetchJSON(url, options = {}) {
   return response.json();
 }
 
-function setYear() {
-  const yearEl = document.getElementById("year");
-  if (yearEl) {
-    yearEl.textContent = new Date().getFullYear();
-  }
-}
-
 function formatCurrency(amount, currency = "EGP") {
   if (amount == null || !Number.isFinite(Number(amount))) return "—";
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(amount));
 }
 
@@ -105,8 +105,15 @@ function showStatus(containerId, message, type = "success") {
   if (!container) return;
   if (statusTimers.has(containerId)) {
     clearTimeout(statusTimers.get(containerId));
+    statusTimers.delete(containerId);
   }
-  container.innerHTML = `<div class="toast ${type === "error" ? "error" : ""}">${message}</div>`;
+  container.replaceChildren();
+  if (!message) return;
+  const toast = document.createElement("div");
+  toast.className = type === "error" ? "toast error" : "toast";
+  toast.textContent = message;
+  container.appendChild(toast);
+  if (type !== "success") return;
   const timer = setTimeout(() => {
     container.innerHTML = "";
     statusTimers.delete(containerId);
@@ -211,6 +218,8 @@ function resetProductForm() {
   const form = document.getElementById("product-form");
   if (!form) return;
   form.reset();
+  form.elements.icecatId.defaultValue = "";
+  form.elements.icecatId.value = "";
   const idInput = form.querySelector('input[name="id"]');
   if (idInput) {
     idInput.value = "";
@@ -218,12 +227,10 @@ function resetProductForm() {
   editingProductId = null;
   const submitButton = form.querySelector("button[type='submit']");
   if (submitButton) {
-    submitButton.textContent = "Publish Listing";
+    submitButton.textContent = "Publish listing";
   }
-  const cancelButton = document.getElementById("product-cancel");
-  if (cancelButton) {
-    cancelButton.hidden = true;
-  }
+  document.getElementById("product-editor-title").textContent = "New listing";
+  showStatus("product-status", "");
   renderImagePreview([]);
   const categorySelect = form.querySelector('select[name="category"]');
   if (categorySelect) {
@@ -239,7 +246,6 @@ function startEditingProduct(productId) {
   if (!product) return;
   const form = document.getElementById("product-form");
   if (!form) return;
-  showAdminView("catalog");
   editingProductId = productId;
   const idInput = form.querySelector('input[name="id"]');
   if (idInput) idInput.value = product.id;
@@ -254,7 +260,7 @@ function startEditingProduct(productId) {
   const shortNameInput = form.querySelector('input[name="shortName"]');
   if (shortNameInput) shortNameInput.value = product.shortName || "";
   const priceInput = form.querySelector('input[name="price"]');
-  if (priceInput) priceInput.value = product.price ?? "";
+  if (priceInput) priceInput.value = product.price ?? 0;
   form.querySelector('input[name="gpu"]').value = product.gpu || "";
   form.querySelector('input[name="cpu"]').value = product.cpu || "";
   form.querySelector('input[name="ram"]').value = product.ram || "";
@@ -267,6 +273,7 @@ function startEditingProduct(productId) {
   if (icecatInput) {
     const icecatId = product.icecatId || product.specsRaw?.icecat?.id || "";
     icecatInput.value = icecatId ? String(icecatId) : "";
+    icecatInput.defaultValue = icecatInput.value;
   }
   const manualSpecsTextarea = form.querySelector('textarea[name="manualSpecs"]');
   if (manualSpecsTextarea) {
@@ -276,12 +283,19 @@ function startEditingProduct(productId) {
   imagesTextarea.value = (product.images || []).join("\n");
   renderImagePreview(product.images || []);
   const submitButton = form.querySelector("button[type='submit']");
-  if (submitButton) submitButton.textContent = "Update Listing";
-  const cancelButton = document.getElementById("product-cancel");
-  if (cancelButton) cancelButton.hidden = false;
-  showStatus("product-status", `Editing ${product.title}`);
+  if (submitButton) submitButton.textContent = "Save changes";
+  document.getElementById("product-editor-title").textContent = "Edit listing";
   toggleCategoryFields(product.type || "");
-  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  productEditor().showModal();
+}
+
+function setEditorBusy(busy) {
+  const editor = productEditor();
+  if (busy) editor.setAttribute("aria-busy", "true");
+  else editor.removeAttribute("aria-busy");
+  editor.querySelectorAll("fieldset, [data-close-editor], button[type='submit']").forEach((control) => {
+    control.disabled = busy;
+  });
 }
 
 function readFileAsDataURL(file) {
@@ -371,15 +385,17 @@ function updateStats() {
 function showAdminView(view) {
   const panels = Array.from(document.querySelectorAll("[data-admin-view-panel]"));
   const buttons = Array.from(document.querySelectorAll("[data-admin-view]"));
-  if (!panels.some((panel) => panel.dataset.adminViewPanel === view)) return;
+  if (!Object.hasOwn(adminViews, view)) return;
   panels.forEach((panel) => {
     panel.hidden = panel.dataset.adminViewPanel !== view;
   });
   buttons.forEach((button) => {
     const active = button.dataset.adminView === view;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-selected", String(active));
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
+  document.getElementById("admin-title").textContent = adminViews[view];
+  document.getElementById("new-product").hidden = view !== "catalog";
 }
 
 function setupAdminViews() {
@@ -418,13 +434,11 @@ function renderOrders(orders) {
       .map((item) => {
         const product = item.product;
         const quantity = item.quantity || 1;
-        if (!product) {
-          return `<div class="admin-order-item"><span>Product removed</span><small>Qty ${quantity}</small></div>`;
-        }
-        const unitPrice = item.unitPrice ?? product.price;
-        const lineTotal = Number(unitPrice) * quantity;
+        const unitPrice = item.unitPrice ?? product?.price;
+        const lineTotal = unitPrice == null ? null : Number(unitPrice) * quantity;
         if (Number.isFinite(lineTotal)) orderTotal += lineTotal;
-        return `<div class="admin-order-item"><span>${escapeHtml(product.title)}</span><small>${quantity} × ${escapeHtml(formatCurrency(unitPrice, product.currency))}</small><strong>${escapeHtml(formatCurrency(lineTotal, product.currency))}</strong></div>`;
+        const title = item.productTitle || product?.title || "Removed listing";
+        return `<div class="admin-order-item"><span>${escapeHtml(title)}${product ? "" : '<small>Listing removed</small>'}</span><small>${escapeHtml(quantity)} × ${escapeHtml(formatCurrency(unitPrice))}</small><strong>${escapeHtml(formatCurrency(lineTotal))}</strong></div>`;
       })
       .join("");
     const statusLabel = getStatusLabel(order.status);
@@ -483,9 +497,12 @@ function renderCompanyList() {
     .sort((a, b) => a.name.localeCompare(b.name))
     .forEach((company) => {
       const item = document.createElement("li");
-      item.innerHTML = `<span>${company.name}</span>`;
+      const name = document.createElement("span");
+      name.textContent = company.name;
+      item.appendChild(name);
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "admin-button admin-danger";
       button.dataset.deleteCompany = company.id;
       button.textContent = "Remove";
       item.appendChild(button);
@@ -495,40 +512,48 @@ function renderCompanyList() {
 
 function renderCatalog() {
   const tbody = document.getElementById("catalog-body");
-  if (!tbody) return;
+  const catalogSearch = document.getElementById("catalog-search").value.trim().toLowerCase();
+  const category = document.getElementById("catalog-category-filter").value;
+  const categoryOptions = document.getElementById("product-category").options;
+  const labels = new Map(Array.from(categoryOptions, (option) => [option.value, option.textContent]));
+  const filtered = state.products.filter((product) => {
+    const text = [product.title, product.shortName, product.company?.name, product.id].join(" ").toLowerCase();
+    return (!category || product.type === category) && text.includes(catalogSearch);
+  });
+  document.getElementById("catalog-count").textContent = `${filtered.length} of ${state.products.length}`;
   tbody.innerHTML = "";
-  if (!state.products.length) {
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 3;
-    cell.style.textAlign = "center";
-    cell.style.color = "var(--text-muted)";
-    cell.textContent = "No listings published yet.";
-    row.appendChild(cell);
-    tbody.appendChild(row);
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="admin-empty">${state.products.length
+      ? "No listings match these filters."
+      : "No listings published yet."}</td></tr>`;
     return;
   }
   const fragment = document.createDocumentFragment();
-  state.products
-    .slice()
+  filtered
     .sort((a, b) => a.title.localeCompare(b.title))
     .forEach((product) => {
-      const company = state.companies.find((item) => item.id === product.companyId);
-      const warrantyLabel = product.warranty
-        ? `${product.warranty} yr${product.warranty > 1 ? "s" : ""} warranty`
-        : "";
-      const typeLabel = product.type ? product.type.toUpperCase() : "PRODUCT";
+      const company = product.company?.name || state.companies.find((item) => item.id === product.companyId)?.name;
+      const photos = new Set(product.images || []).size;
+      const typeLabel = labels.get(product.type) || product.type || "—";
+      const price = Number(product.price) > 0 ? formatCurrency(product.price, product.currency) : "Contact for price";
+      const views = Number.isSafeInteger(product.actualViews) ? product.actualViews.toLocaleString("en-EG") : "—";
+      const productId = escapeHtml(product.id);
       const row = document.createElement("tr");
       row.innerHTML = `
-      <td><strong>${product.title}</strong><div class="field-hint">${company ? company.name : "—"} • ${typeLabel}</div>${
-        warrantyLabel ? `<div class="field-hint">${warrantyLabel}</div>` : ""
-      }</td>
-      <td>${formatCurrency(product.price, product.currency)}</td>
-      <td>
-        <button class="link-button" data-edit-product="${product.id}">Edit</button>
-        <button class="link-button" data-delete-product="${product.id}">Remove</button>
+      <td><div class="admin-listing">
+        ${photos ? '<img alt="" width="52" height="42" loading="lazy" decoding="async" />' : '<span class="admin-thumbnail-placeholder"></span>'}
+        <div><strong>${escapeHtml(product.title)}</strong><span class="admin-muted">${escapeHtml(company || "No brand")} · ${photos} ${photos === 1 ? "photo" : "photos"}</span></div>
+      </div></td>
+      <td class="admin-category">${escapeHtml(typeLabel)}</td>
+      <td class="admin-price">${escapeHtml(price)}</td>
+      <td class="admin-recorded-views"><span class="admin-view-label">Actual views · </span>${views}</td>
+      <td><div class="admin-actions">
+        <button type="button" class="admin-button admin-edit" data-edit-product="${productId}">Edit</button>
+        <button type="button" class="admin-button admin-danger" data-delete-product="${productId}">Remove</button>
+      </div>
       </td>
     `;
+      if (photos) window.NourImages.setTileImage(row.querySelector("img"), product.images[0]);
       fragment.appendChild(row);
     });
   tbody.appendChild(fragment);
@@ -567,9 +592,9 @@ function renderUsersList(search = state.userSearch || "") {
       const isAdmin = user.role === "admin";
       const row = document.createElement("tr");
       row.innerHTML = `
-        <td><strong>${user.username}</strong></td>
-        <td>${user.fullName || "—"}</td>
-        <td>${user.role}</td>
+        <td><strong>${escapeHtml(user.username)}</strong></td>
+        <td>${escapeHtml(user.fullName || "—")}</td>
+        <td>${escapeHtml(user.role)}</td>
         <td>${orderCount}</td>
         <td></td>
       `;
@@ -579,7 +604,7 @@ function renderUsersList(search = state.userSearch || "") {
           actionsCell.innerHTML = '<span class="field-hint">Admin accounts are protected</span>';
         } else {
           const button = document.createElement("button");
-          button.className = "link-button";
+          button.className = "admin-button admin-danger";
           button.type = "button";
           button.dataset.deleteUser = user.id;
           button.textContent = isCurrent ? "Deactivate (logout first)" : "Remove";
@@ -631,20 +656,20 @@ async function deleteCompany(companyId) {
   }
 }
 
-async function deleteProduct(productId) {
+async function deleteProduct(button) {
+  const productId = button.dataset.deleteProduct;
   if (!productId) return;
   const product = state.products.find((item) => item.id === productId);
-  const confirmed = window.confirm(`Delete listing "${product ? product.title : productId}"?`);
+  const confirmed = window.confirm(`Remove "${product ? product.title : productId}" from the storefront? Existing orders will be kept.`);
   if (!confirmed) return;
+  button.disabled = true;
   try {
     await fetchJSON(`${API_BASE}/products/${encodeURIComponent(productId)}`, {
       method: "DELETE",
     });
     state.products = state.products.filter((item) => item.id !== productId);
     renderCatalog();
-    if (editingProductId === productId) {
-      resetProductForm();
-    }
+    document.getElementById("catalog-search").focus();
     state.orders = state.orders.map((order) => {
       const items = Array.isArray(order.items) ? order.items : [];
       const updatedItems = items.map((item) =>
@@ -658,10 +683,18 @@ async function deleteProduct(productId) {
     renderOrders(filteredOrders);
     renderUsersList(state.userSearch);
     updateStats();
-    showStatus("product-status", "Listing removed.");
+    showStatus("admin-status", `Removed ${product?.title || "listing"}.`);
   } catch (error) {
     console.error(error);
-    showStatus("product-status", "Could not delete listing.", "error");
+    const message = {
+      401: "Your session expired. Sign in again before removing a listing.",
+      403: "Admin access is required to remove listings.",
+      404: "This listing has already been removed. Refresh to update inventory.",
+      409: error.message,
+    }[error.status] || "Couldn't remove the listing. Please try again.";
+    showStatus("admin-status", message, "error");
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -794,7 +827,7 @@ async function bootstrap() {
   try {
     const [companies, products, orders, users] = await Promise.all([
       fetchJSON(`${API_BASE}/companies`),
-      fetchJSON(`${API_BASE}/products`),
+      fetchJSON(`${API_BASE}/products?view=admin`),
       fetchJSON(`${API_BASE}/orders`),
       fetchJSON(`${API_BASE}/users`),
     ]);
@@ -814,20 +847,18 @@ async function bootstrap() {
     renderCatalog();
     renderOrders(orders);
     renderUsersList();
-    showStatus("company-status", "");
-    showStatus("users-status", "");
+    document.getElementById("new-product").disabled = false;
+    document.querySelector("#company-form button[type='submit']").disabled = false;
+    showStatus("admin-status", "");
     updateStats();
   } catch (error) {
     console.error(error);
     if (error.status === 401) {
-      showStatus("company-status", "Please sign in as an admin to access the dashboard.", "error");
-      showStatus("users-status", "Please sign in as an admin to manage users.", "error");
+      showStatus("admin-status", "Please sign in as an admin to access the dashboard.", "error");
     } else if (error.status === 403) {
-      showStatus("company-status", "You don't have permission to view this dashboard.", "error");
-      showStatus("users-status", "You don't have permission to manage users.", "error");
+      showStatus("admin-status", "You don't have permission to view this dashboard.", "error");
     } else {
-      showStatus("company-status", "Failed to load initial data.", "error");
-      showStatus("users-status", "Failed to load users.", "error");
+      showStatus("admin-status", "Couldn't load the dashboard. Refresh to try again.", "error");
     }
   }
 }
@@ -861,53 +892,56 @@ async function handleCompanySubmit(event) {
 }
 
 async function handleImageUpload(file) {
-  if (!file) return;
   if (!file.type.startsWith("image/")) {
-    showStatus("product-status", "Choose an image file (PNG, JPG, or WebP).", "error");
-    return;
+    throw new Error("Choose an image file (PNG, JPG, or WebP).");
   }
   if (file.size > MAX_SOURCE_UPLOAD_SIZE) {
-    showStatus("product-status", "Image exceeds the 25MB source limit.", "error");
-    return;
+    throw new Error("Image exceeds the 25 MB source limit.");
   }
+  const compressedFile = await compressImageForUpload(file);
+  if (compressedFile.size > MAX_UPLOAD_SIZE) {
+    throw new Error("The compressed image is still too large. Try a smaller source image.");
+  }
+  const result = await fetchJSON(`${API_BASE}/uploads`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: compressedFile.name, data: await readFileAsDataURL(compressedFile) }),
+  });
+  appendImageUrl(result.url);
+}
+
+async function attachImages(files) {
+  if (!files.length) return;
+  setEditorBusy(true);
+  const failures = [];
+  let attached = 0;
   try {
-    showStatus("product-status", "Compressing image…");
-    const compressedFile = await compressImageForUpload(file);
-    if (compressedFile.size > MAX_UPLOAD_SIZE) {
-      throw new Error("The compressed image is still too large. Try a smaller source image.");
+    for (const [index, file] of files.entries()) {
+      showStatus("product-status", `Uploading photo ${index + 1} of ${files.length}…`, "progress");
+      try {
+        await handleImageUpload(file);
+        attached += 1;
+      } catch (error) {
+        failures.push(`${file.name}: ${error.message}`);
+      }
     }
-    showStatus("product-status", "Uploading compressed image…");
-    const dataUrl = await readFileAsDataURL(compressedFile);
-    const result = await fetchJSON(`${API_BASE}/uploads`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        filename: compressedFile.name,
-        data: dataUrl,
-      }),
-    });
-    appendImageUrl(result.url);
-    const saved = Math.max(0, Math.round((1 - compressedFile.size / file.size) * 100));
-    showStatus("product-status", `Compressed ${saved}% and attached image.`);
-  } catch (error) {
-    console.error(error);
-    if (error.status === 401 || error.status === 403) {
-      showStatus("product-status", "Admin access required to upload images.", "error");
-    } else {
-      showStatus("product-status", error.message || "Couldn't upload image.", "error");
-    }
+    const summary = `${attached} of ${files.length} photos attached.`;
+    showStatus("product-status", [summary, ...failures].join(" "), failures.length ? "error" : "success");
+  } finally {
+    setEditorBusy(false);
   }
 }
 
 async function handleProductSubmit(event) {
   event.preventDefault();
+  if (productEditor().hasAttribute("aria-busy")) return;
   const form = event.currentTarget;
   const formData = new FormData(form);
   const payload = Object.fromEntries(formData.entries());
   const editId = payload.id ? payload.id.trim() : "";
   delete payload.id;
   payload.shortName = payload.shortName ? payload.shortName.trim() : "";
-  payload.category = payload.category ? payload.category.trim().toLowerCase() : "";
+  payload.category = form.elements.category.value;
   payload.price = Number(payload.price);
   if (!Number.isFinite(payload.price) || payload.price < 0) {
     showStatus("product-status", "Enter a valid non-negative price in EGP.", "error");
@@ -920,10 +954,10 @@ async function handleProductSubmit(event) {
   }
   payload.icecatId = payload.icecatId ? payload.icecatId.trim() : "";
   payload.manualSpecs = payload.manualSpecs ? payload.manualSpecs.trim() : "";
-  if (!payload.icecatId) {
+  if (!payload.icecatId || (editId && payload.icecatId === form.elements.icecatId.defaultValue)) {
     delete payload.icecatId;
   }
-  if (!payload.manualSpecs) {
+  if (!payload.manualSpecs && !editId) {
     delete payload.manualSpecs;
   }
   const manualSpecsError = validateManualSpecsFormat(payload.manualSpecs || "");
@@ -939,8 +973,9 @@ async function handleProductSubmit(event) {
     delete payload.storage;
     delete payload.display;
   }
+  setEditorBusy(true);
   try {
-    showStatus("product-status", editId ? "Updating listing…" : "Publishing listing…");
+    showStatus("product-status", editId ? "Updating listing…" : "Publishing listing…", "progress");
     const endpoint = editId ? `${API_BASE}/products/${encodeURIComponent(editId)}` : `${API_BASE}/products`;
     const method = editId ? "PATCH" : "POST";
     const product = await fetchJSON(endpoint, {
@@ -950,17 +985,20 @@ async function handleProductSubmit(event) {
     });
     const index = state.products.findIndex((item) => item.id === product.id);
     if (index === -1) {
-      state.products.push(product);
+      state.products.push({ actualViews: 0, ...product });
     } else {
-      state.products[index] = product;
+      state.products[index] = { ...state.products[index], ...product };
     }
+    productEditor().close();
     renderCatalog();
     updateStats();
+    const savedButton = editId && Array.from(document.querySelectorAll("[data-edit-product]"))
+      .find((button) => button.dataset.editProduct === product.id);
+    (savedButton || document.getElementById("new-product")).focus();
     showStatus(
-      "product-status",
+      "admin-status",
       editId ? `Listing ${product.title} updated.` : `Listing ${product.title} is live.`
     );
-    resetProductForm();
   } catch (error) {
     console.error(error);
     if (error.status === 401 || error.status === 403) {
@@ -972,11 +1010,12 @@ async function handleProductSubmit(event) {
         "error"
       );
     }
+  } finally {
+    setEditorBusy(false);
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  setYear();
   setupAdminViews();
 
   const companyForm = document.getElementById("company-form");
@@ -991,14 +1030,28 @@ document.addEventListener("DOMContentLoaded", () => {
   const ordersBody = document.getElementById("orders-body");
   const userSearchInput = document.getElementById("user-search");
   const usersBody = document.getElementById("users-body");
-  const cancelEditButton = document.getElementById("product-cancel");
   const categorySelect = document.getElementById("product-category");
+  const catalogCategory = document.getElementById("catalog-category-filter");
+  const editor = productEditor();
 
   if (companyForm) companyForm.addEventListener("submit", handleCompanySubmit);
   if (productForm) productForm.addEventListener("submit", handleProductSubmit);
-  if (cancelEditButton) {
-    cancelEditButton.addEventListener("click", () => resetProductForm());
-  }
+  document.getElementById("new-product").addEventListener("click", () => {
+    resetProductForm();
+    editor.showModal();
+  });
+  editor.querySelectorAll("[data-close-editor]").forEach((button) => {
+    button.addEventListener("click", () => editor.close());
+  });
+  editor.addEventListener("cancel", (event) => {
+    if (editor.hasAttribute("aria-busy")) event.preventDefault();
+  });
+  editor.addEventListener("close", resetProductForm);
+  document.getElementById("catalog-search").addEventListener("input", renderCatalog);
+  Array.from(categorySelect.options).slice(1).forEach((option) => {
+    catalogCategory.appendChild(option.cloneNode(true));
+  });
+  catalogCategory.addEventListener("change", renderCatalog);
   if (categorySelect) {
     categorySelect.addEventListener("change", (event) => toggleCategoryFields(event.target.value));
   }
@@ -1009,12 +1062,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   if (uploadButton && imageFileInput) {
     uploadButton.addEventListener("click", () => imageFileInput.click());
-    imageFileInput.addEventListener("change", async (event) => {
-      const [file] = event.target.files || [];
-      if (file) {
-        await handleImageUpload(file);
-      }
+    imageFileInput.addEventListener("change", (event) => {
+      const files = Array.from(event.target.files || []);
       event.target.value = "";
+      attachImages(files);
     });
   }
   if (imagesTextarea) {
@@ -1051,9 +1102,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       const deleteButton = event.target.closest("button[data-delete-product]");
-      if (deleteButton) {
-        deleteProduct(deleteButton.dataset.deleteProduct);
-      }
+      if (deleteButton) deleteProduct(deleteButton);
     });
   }
   if (ordersBody) {
@@ -1082,18 +1131,8 @@ document.addEventListener("DOMContentLoaded", () => {
       deleteUser(button.dataset.deleteUser);
     });
   }
-  if (window.Cart) {
-    const badge = document.getElementById("cart-count");
-    if (badge) {
-      badge.textContent = window.Cart.count();
-    }
-  }
-
   if (window.appUser) {
     handleAuthChange(window.appUser);
-  } else {
-    showStatus("company-status", "Verifying admin session…");
-    showStatus("users-status", "Verifying admin session…");
   }
 
   document.addEventListener("app:user", (event) => {
