@@ -48,7 +48,9 @@ test('admin can filter inventory, edit laptop specs, and remove a listing while 
   await laptopRow.getByRole('button', { name: 'Edit' }).click();
   const editor = page.getByRole('dialog', { name: 'Edit listing' });
   await expect(editor).toBeVisible();
-  await expect(editor.getByLabel('Category', { exact: true })).toBeDisabled();
+  const category = editor.getByRole('combobox', { name: 'Category', exact: true });
+  await expect(category).toBeDisabled();
+  await expect(category).toHaveValue('laptop');
   await editor.getByLabel('Graphics').fill('RTX 5060 8GB');
   await editor.getByRole('button', { name: 'Save changes' }).click();
   await expect(editor).toBeHidden();

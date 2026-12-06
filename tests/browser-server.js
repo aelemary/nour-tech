@@ -1,8 +1,22 @@
 // A read-only local fixture backend: never loads .env or contacts production.
 const http = require('node:http');
 const { products } = require('./fixtures');
-const backend = http.createServer((req, res) => {
+const backend = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'POST' && url.pathname === '/rest/v1/rpc/record_product_view') {
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { p_product_id } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const count = products.some(product => product.id === p_product_id) ? 0 : null;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(count));
+    } catch {
+      res.writeHead(400);
+      res.end();
+    }
+    return;
+  }
   if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
   let data = [];
   if (url.pathname === '/rest/v1/products') {
