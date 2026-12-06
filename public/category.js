@@ -148,18 +148,6 @@ function includesFieldOrProductText(product, fieldValue, search) {
   return includesText(fieldValue, search) || productText(product).includes(search);
 }
 
-function productSummary(product) {
-  const title = String(product.title || "").trim().toLowerCase();
-  const laptopSpecs = [product.cpu, product.gpu, product.ram, product.storage]
-    .map((value) => String(value || "").trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .join(" • ");
-  return [laptopSpecs, product.shortName, product.description]
-    .map((value) => String(value || "").trim())
-    .find((value) => value && value.toLowerCase() !== title) || "";
-}
-
 function readFilters() {
   const params = new URLSearchParams(window.location.search);
   const type = String(params.get("type") || "").toLowerCase();
@@ -200,7 +188,7 @@ function filterProducts(products, filters) {
 }
 
 function formatPrice(price, currency = "EGP") {
-  if (!Number.isFinite(Number(price)) || Number(price) <= 0) return "Contact for price";
+  if (price == null || !Number.isFinite(Number(price)) || Number(price) < 0) return "Contact for price";
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency,
@@ -341,16 +329,17 @@ function createProductCard(product) {
   const brandLabel = product.company?.name || "Unassigned";
   const image = product.images?.[0] || "/data/nourtechsmall.png";
   const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
-  const summary = productSummary(product);
+  const cardTitle = product.cardTitle || product.title;
+  const priceLabel = Number(product.price) > 0 ? formatPrice(product.price, product.currency) : "Contact for price";
   card.innerHTML = `
     <div class="product-media">
       <img src="${escapeHtml(tileImage)}" loading="lazy" decoding="async" alt="${escapeHtml(product.title)}" />
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.title)}</a></h3>
-      ${summary ? `<p class="product-summary">${escapeHtml(summary)}</p>` : ""}
-      <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
+      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(cardTitle)}</a></h3>
+      ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
+      <strong class="product-price">${escapeHtml(priceLabel)}</strong>
       <span class="product-card-action">View product</span>
     </div>
   `;
@@ -422,6 +411,13 @@ async function init() {
   setYear();
   updateCartCount();
   setupHeaderSearch();
+  const filterDisclosure = document.querySelector(".filter-disclosure");
+  if (filterDisclosure) {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const setFilterLayout = () => { filterDisclosure.open = !mobile.matches; };
+    setFilterLayout();
+    mobile.addEventListener("change", setFilterLayout);
+  }
   try {
     const initial = document.getElementById("catalog-data");
     const products = initial ? JSON.parse(initial.textContent) : (await Promise.all(

@@ -135,6 +135,8 @@ test('home and category expose product names and links without JavaScript', asyn
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /<h3 class="product-title"><a href="https:\/\/nourtecheg.com\/laptop.html/);
+    assert.match(html, />Studio 16<\/a><\/h3>/);
+    assert.match(html, />Intel Core i7 · 16 GB · 1 TB SSD<\/p>/);
     assert.match(html, /Test Laptop &amp; Studio/);
     assert.match(html, /id="catalog-data"/);
   }
@@ -159,6 +161,8 @@ test('product HTML, canonical, schema and EGP price agree', async () => {
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /<h1 class="detail-title">Test Laptop &amp; Studio<\/h1>/);
+  assert.ok(!html.includes('Back to Inventory'));
+  assert.match(html, /detail-price[^<]*<\/p><a class="btn btn-primary" href="\/contact.html">Ask about this product/);
   const data = JSON.parse(html.match(/id="product-structured-data" type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(data['@graph'][0].offers.price, 35000);
   assert.equal(data['@graph'][1]['@type'], 'BreadcrumbList');

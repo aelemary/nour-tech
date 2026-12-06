@@ -51,6 +51,8 @@
     "My orders": "طلباتي",
     "Cart": "السلة",
     "Menu": "القائمة",
+    "Close": "إغلاق",
+    "Account": "الحساب",
     "Search": "دور",
     "Nour Tech": "نور تك",
     "Nour Tech Egypt": "نور تك مصر",
@@ -428,7 +430,7 @@
   const arabicAttributes = {
     "What are you looking for?": "بتدور على إيه؟",
     "Search products": "دور على منتجات",
-    "Toggle menu": "افتح القائمة",
+    "Toggle menu": "القائمة",
     "Search": "دور",
     "Name as it appears on the invoice": "الاسم زي ما هيظهر في الفاتورة",
     "City, district, street, building, and apartment": "المحافظة، المنطقة، الشارع، العمارة، والشقة",

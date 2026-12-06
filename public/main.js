@@ -160,18 +160,6 @@ function orderedCategories(grouped) {
   ];
 }
 
-function productSummary(product) {
-  const title = String(product.title || "").trim().toLowerCase();
-  const laptopSpecs = [product.cpu, product.gpu, product.ram, product.storage]
-    .map((value) => String(value || "").trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .join(" • ");
-  return [laptopSpecs, product.shortName, product.description]
-    .map((value) => String(value || "").trim())
-    .find((value) => value && value.toLowerCase() !== title) || "";
-}
-
 function createProductCard(product) {
   const card = document.createElement("article");
   card.className = "product-card rail-card";
@@ -179,15 +167,15 @@ function createProductCard(product) {
   const brandLabel = product.company?.name || "Unassigned";
   const image = product.images?.[0] || "/data/nourtechsmall.png";
   const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
-  const summary = productSummary(product);
+  const cardTitle = product.cardTitle || product.title;
   card.innerHTML = `
     <div class="product-media">
       <img src="${escapeHtml(tileImage)}" loading="lazy" decoding="async" alt="${escapeHtml(product.title)}" />
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(product.title)}</a></h3>
-      ${summary ? `<p class="product-summary">${escapeHtml(summary)}</p>` : ""}
+      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(cardTitle)}</a></h3>
+      ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
       <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
       <span class="product-card-action">View product</span>
     </div>

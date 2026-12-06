@@ -18,12 +18,15 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().includes('/api/products')) apiRequests.push(req.url()); });
   await page.goto('/');
-  const product = page.locator('.product-title a').filter({ hasText: 'Test Laptop & Studio' });
+  const product = page.locator('.product-title a').filter({ hasText: 'Studio 16' });
   await expect(product).toBeVisible();
   await product.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
   await expect(page.locator('#product-view-count')).toHaveText('Popularity score · 4,312');
+  const price = await page.locator('.detail-price').boundingBox();
+  const buy = await page.locator('[data-buy-now]').boundingBox();
+  expect(buy.y - (price.y + price.height)).toBeLessThan(30);
   await page.locator('[data-add-cart]').click();
   await expect(page.locator('#cart-count')).toHaveText('1');
   expect(apiRequests).toEqual([]);
@@ -35,9 +38,14 @@ test('search, category and brand filters remain interactive', async ({ page }) =
   await page.locator('#header-search input').fill('graphics');
   await page.locator('#header-search button').click();
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
   await page.goto('/category.html?type=laptop');
   await expect(page.locator('.product-title a')).toHaveCount(2);
+  const filterSummary = page.locator('.filter-disclosure summary');
+  if (await filterSummary.isVisible()) {
+    await expect(page.locator('.filter-disclosure')).not.toHaveAttribute('open');
+    await filterSummary.click();
+  }
   await page.locator('#filter-brands input').first().check();
   await expect(page.locator('.product-title a')).toHaveCount(1);
   await page.locator('#clear-filters').click();
@@ -49,7 +57,7 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   const page = await context.newPage();
   await page.goto(`${baseURL}/category.html?type=gpu`);
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
   await page.goto(`${baseURL}/laptop.html?id=${products[0].id}`);
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
   await expect(page.locator('.detail-price')).toContainText('35,000');
@@ -81,6 +89,28 @@ test('responsive home and Arabic mode do not overflow and guide answers expand',
   await expect(page.locator('#buying-guide-title')).toHaveText('اختار الجهاز اللي يناسب يومك.');
   await page.screenshot({ path: testInfo.outputPath('home-ar.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('Arabic storefront menu highlights the category and groups the account links', async ({ page }) => {
+  await page.goto('/category.html?type=laptop&lang=ar');
+  const toggle = page.locator('.nav-toggle');
+  const mobile = await toggle.isVisible();
+  if (mobile) {
+    await toggle.click();
+    await expect(toggle).toHaveText('إغلاق');
+  }
+  const nav = page.locator('#site-nav');
+  const category = nav.getByRole('link', { name: 'لابتوبات', exact: true });
+  await expect(category).toHaveAttribute('aria-current', 'page');
+  await expect(category).toHaveCSS('text-align', 'start');
+  const account = nav.locator('.nav-account-menu');
+  await expect(account.getByRole('link', { name: 'دخول' })).toBeHidden();
+  await account.locator('summary').click();
+  await expect(account.getByRole('link', { name: 'دخول' })).toBeVisible();
+  await expect(account.getByRole('link', { name: 'اعمل حساب' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(account).not.toHaveAttribute('open');
+  await expect(account.locator('summary')).toBeFocused();
 });
 
 test('corrupt saved cart does not break product rendering', async ({ page }) => {

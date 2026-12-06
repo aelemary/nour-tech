@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const seo = require('../../lib/seo');
+const { catalogCardText } = require('../../lib/catalog-card');
 const product = { id: 'test', title: 'Laptop </script><script>alert(1)</script>', price: 20000, type: 'laptop', images: ['/photo.webp'], company: { name: 'Example' }, cpu: 'Intel i7' };
 
 test('embedded catalog JSON cannot terminate its script and round-trips', () => {
@@ -44,6 +45,22 @@ test('server cards contain real links and escaped text', () => {
   assert.match(html, /href="https:\/\/nourtecheg.com\/laptop.html\?id=test"/);
   assert.ok(!html.includes('<script>'));
   assert.match(html, /&lt;script&gt;/);
+});
+test('catalog cards shorten laptop listings and retain the model and comparable specs', () => {
+  const listing = {
+    type: 'laptop',
+    title: 'ASUS ROG Strix G16 G614FM-RV169W R9 9955HX 16GB DDR5 1TB SSD RTX 5060 8GB',
+    cpu: 'AMD Ryzen™ 9 9955HX (16C/32T, up to 5.4GHz)',
+    gpu: 'NVIDIA® GeForce RTX™ 5060 Laptop GPU (8GB GDDR7)',
+    ram: '16GB DDR5-5600 SO-DIMM',
+    storage: '1TB PCIe 4.0 NVMe SSD',
+  };
+  assert.deepEqual(catalogCardText(listing), {
+    cardTitle: 'ASUS ROG Strix G16 G614FM-RV169W',
+    cardSpecs: 'Ryzen 9 9955HX · RTX 5060 · 16 GB · 1 TB SSD',
+  });
+  assert.equal(catalogCardText({ ...listing, shortName: 'Nour’s Strix G16' }).cardTitle, 'Nour’s Strix G16');
+  assert.match(catalogCardText({ type: 'laptop', title: listing.title }).cardSpecs, /R9 9955HX · RTX 5060 · 16 GB/);
 });
 test('server filtering combines text, category, brand and price and rejects unknown prices', () => {
   const list = [product, { ...product, id: 'unknown', price: null }, { ...product, id: 'gpu', type: 'gpu' }];

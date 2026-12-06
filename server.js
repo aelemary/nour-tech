@@ -5,6 +5,7 @@ const fsSync = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const seo = require("./lib/seo");
+const { catalogCardText } = require("./lib/catalog-card");
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -1066,6 +1067,7 @@ function productCardData(product) {
     companyId: product.companyId,
     shortName: product.shortName,
     title: product.title,
+    ...catalogCardText(product),
     price: product.price,
     currency: product.currency,
     description: String(product.description || "").slice(0, 420),

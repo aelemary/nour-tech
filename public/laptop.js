@@ -449,19 +449,18 @@ function renderProduct(product) {
     </div>
     <aside class="panel detail-purchase">
       <p class="detail-price">${escapeHtml(formatPrice(product.price, product.currency))}</p>
-      <p class="field-hint" id="product-view-count" data-i18n-ignore hidden></p>
-      <h2>Ready to buy?</h2>
-      <p class="field-hint">
-        All listed products are in stock. We deliver across Egypt in 0–2 business days: EGP 100 in Cairo/Giza and EGP 200 elsewhere. We confirm your delivery details with you before dispatch.
-      </p>
       <div class="btn-stack">
         <button class="btn btn-primary" data-buy-now="${product.id}">Buy Now</button>
         <button class="btn btn-outline" data-add-cart="${product.id}">Add to Cart</button>
-        <a class="btn btn-outline" href="/cart.html">View Cart</a>
       </div>
       <div id="order-status" class="order-status"></div>
+      <a class="detail-cart-link" href="/cart.html">View Cart</a>
+      <p class="field-hint" id="product-view-count" data-i18n-ignore hidden></p>
       <p class="field-hint">
-        <a href="/shipping-returns.html">View delivery and 14-day return terms</a>. Need multiple units or a custom tweak? Add the product to your cart and leave detailed notes at checkout.
+        All listed products are in stock. Delivery is available anywhere in Egypt in 0–2 business days: EGP 100 in Cairo/Giza, EGP 200 elsewhere.
+      </p>
+      <p class="field-hint">
+        <a href="/shipping-returns.html">View delivery and 14-day return terms</a>
       </p>
     </aside>
   `;

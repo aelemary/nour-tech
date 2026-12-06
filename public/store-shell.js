@@ -37,7 +37,16 @@
     </div>
     <nav id="site-nav" class="store-nav">
       <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/contact.html">Contact</a>
-      <a href="/admin.html" data-requires-role="admin">Admin</a><span id="nav-user" class="nav-user" hidden></span><a href="/signup.html" id="nav-signup">Sign Up</a><a href="/login.html" id="nav-auth">Login</a>
+      <a href="/admin.html" data-requires-role="admin">Admin</a>
+      <span id="nav-user" class="nav-user" hidden></span>
+      <details class="nav-account-menu">
+        <summary>Account</summary>
+        <div class="nav-account-links">
+          <a href="/account.html" data-nav-orders hidden>My orders</a>
+          <a href="/login.html" id="nav-auth">Login</a>
+          <a href="/signup.html" id="nav-signup">Sign Up</a>
+        </div>
+      </details>
     </nav>`;
   }
 

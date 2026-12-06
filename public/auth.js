@@ -46,6 +46,9 @@
     if (accountLink) {
       accountLink.style.display = state.user ? "" : "none";
     }
+    document.querySelectorAll("[data-nav-orders]").forEach((link) => {
+      link.hidden = !state.user;
+    });
 
     if (signupLink) {
       signupLink.style.display = state.user ? "none" : "";
