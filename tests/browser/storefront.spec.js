@@ -20,10 +20,11 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   await page.goto('/');
   const product = page.locator('.product-title a').filter({ hasText: 'Studio 16' });
   await expect(product).toBeVisible();
+  await expect(page.locator('.product-card').filter({ has: product }).locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await product.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
-  await expect(page.locator('#product-view-count')).toHaveText('Popularity score · 4,312');
+  await expect(page.locator('#product-view-count')).toHaveText('Views · 4,312');
   const price = await page.locator('.detail-price').boundingBox();
   const buy = await page.locator('[data-buy-now]').boundingBox();
   expect(buy.y - (price.y + price.height)).toBeLessThan(30);
@@ -58,10 +59,12 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   await page.goto(`${baseURL}/category.html?type=gpu`);
   await expect(page.locator('.product-title a')).toHaveCount(1);
   await expect(page.locator('.product-title a')).toHaveText('GPU 16');
+  await expect(page.locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await page.goto(`${baseURL}/laptop.html?id=${products[0].id}`);
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
   await expect(page.locator('.detail-price')).toContainText('35,000');
   await expect(page.locator('.server-specs')).toContainText('Intel Core i7');
+  await expect(page.locator('#product-view-count')).toHaveText(/^Views · [\d,]+$/);
   await context.close();
 });
 

@@ -474,6 +474,7 @@
     if (activeLanguage === ARABIC && !replacement) {
       const allProducts = key.match(/^View all (\d+)$/i);
       const productCount = key.match(/^(\d+) products?$/i);
+      const viewCount = key.match(/^Views · ([\d,]+)$/);
       const activeFilters = key.match(/^(\d+) active$/i);
       const filterSummary = key.match(/^(\d+) filters? applied$/i);
       const productBadge = key.match(/^(.*?)\s*•\s*(Laptops|GPUs|Products)$/i);
@@ -484,6 +485,7 @@
       const searchContext = key.match(/^Search:\s*["“](.+)["”]$/i);
       if (allProducts) replacement = `شوف الكل (${allProducts[1]})`;
       else if (productCount) replacement = `${productCount[1]} منتج`;
+      else if (viewCount) replacement = `المشاهدات · ${Number(viewCount[1].replaceAll(",", "")).toLocaleString("ar-EG")}`;
       else if (activeFilters) replacement = `${activeFilters[1]} فلتر شغال`;
       else if (filterSummary) replacement = `${filterSummary[1]} فلتر متطبق`;
       else if (productBadge) {

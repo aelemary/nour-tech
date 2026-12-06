@@ -177,6 +177,7 @@ function createProductCard(product) {
       <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(cardTitle)}</a></h3>
       ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
       <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
+      ${Number.isSafeInteger(product.views) ? `<span class="product-card-views">Views · ${product.views.toLocaleString("en-EG")}</span>` : ""}
       <span class="product-card-action">View product</span>
     </div>
   `;

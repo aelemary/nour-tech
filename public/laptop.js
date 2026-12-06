@@ -547,18 +547,15 @@ function attachPurchaseActions(product) {
   }
 }
 
-function trackProductViews(productId) {
+function trackProductViews(product) {
   const metric = document.getElementById("product-view-count");
-  let displayedViews;
+  let displayedViews = product.views;
 
   function render() {
-    if (!displayedViews) return;
+    if (!Number.isSafeInteger(displayedViews) || displayedViews < 0) return;
     const arabic = document.documentElement.lang.startsWith("ar");
-    const formatted = new Intl.NumberFormat(arabic ? "ar-EG" : "en-EG").format(displayedViews.value);
-    const popularity = displayedViews.mode === "boosted";
-    const label = arabic
-      ? (popularity ? "مؤشر الاهتمام" : "المشاهدات")
-      : (popularity ? "Popularity score" : "Views");
+    const formatted = displayedViews.toLocaleString(arabic ? "ar-EG" : "en-EG");
+    const label = arabic ? "المشاهدات" : "Views";
     metric.textContent = `${label} · ${formatted}`;
     metric.hidden = false;
   }
@@ -569,12 +566,14 @@ function trackProductViews(productId) {
       return;
     }
     try {
-      const response = await fetch(`${API_BASE}/product-views/${encodeURIComponent(productId)}`, {
+      const response = await fetch(`${API_BASE}/product-views/${encodeURIComponent(product.id)}`, {
         method: "POST",
         credentials: "same-origin",
       });
       if (!response.ok) return;
-      displayedViews = await response.json();
+      const { value } = await response.json();
+      if (!Number.isSafeInteger(value) || value < 0) return;
+      displayedViews = value;
       render();
     } catch (_) { /* View tracking is optional for the product page. */ }
   }
@@ -583,6 +582,7 @@ function trackProductViews(productId) {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) refreshWhenVisible();
   });
+  render();
   refreshWhenVisible();
 }
 
@@ -604,7 +604,7 @@ async function init() {
     updateProductSeo(product);
     renderProduct(product);
     attachPurchaseActions(product);
-    trackProductViews(product.id);
+    trackProductViews(product);
   } catch (error) {
     console.error(error);
     if (!layout.querySelector(".detail-title")) layout.innerHTML = `<div class="toast error">We couldn't load this product. Please try again or <a href="/contact.html">contact us</a>.</div>`;

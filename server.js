@@ -60,7 +60,6 @@ const ORDER_NOTIFICATION_EMAILS = (process.env.ORDER_NOTIFICATION_EMAILS ||
 const SITE_URL = "https://nourtecheg.com";
 const PRODUCT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRODUCT_VIEW_COOKIE = "nourProductViewer";
-const SHOW_ACTUAL_PRODUCT_VIEWS = process.env.PRODUCT_VIEW_DISPLAY === "actual";
 
 function sanitizeFilename(name) {
   return name
@@ -142,18 +141,22 @@ async function serveProductPage(res, productId) {
     sendText(res, 404, "Product not found");
     return;
   }
-  const product = (await fetchProducts({ ids: [id] }))[0];
-  if (!product) {
+  const record = (await fetchProducts({ ids: [id], includeViews: true }))[0];
+  if (!record) {
     sendText(res, 404, "Product not found");
     return;
   }
+  const { actualViews, ...product } = record;
+  product.views = calculatePublicViews(product.id, actualViews);
 
   const productName = truncateText(product.title || product.shortName, 105);
   const title = `${productName} | ${product.company?.name || "Nour Tech"} | Nour Tech Egypt`;
   const descriptionSource = String(product.description || "").trim().length >= 60
     ? product.description
     : `${productName} from Nour Tech Egypt. Compare its EGP price, detailed specifications, warranty, and delivery anywhere in Egypt.`;
-  const description = truncateText(descriptionSource, 180);
+  const views = seo.productViewText(product.views);
+  const viewSuffix = views ? ` | ${views}` : "";
+  const description = truncateText(descriptionSource, 180 - viewSuffix.length) + viewSuffix;
   const canonical = `${SITE_URL}/laptop.html?id=${encodeURIComponent(product.id)}`;
   const image = seo.productImageUrls(product)[0];
   const structuredData = { "@context": "https://schema.org", "@graph": [
@@ -181,7 +184,7 @@ async function serveCategoryPage(res, searchParams) {
   const canonical = category ? `${SITE_URL}/category.html?type=${category}` : `${SITE_URL}/category.html`;
   const facets = seo.readCatalogFacets(searchParams);
   const hasFacet = Boolean(facets.search || facets.brands.length || facets.minPrice !== null || facets.maxPrice !== null);
-  const products = (await fetchProducts()).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
+  const products = (await fetchProducts({ includeViews: true })).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
   const filtered = seo.filterCatalog(products, searchParams);
   const heading = category === "laptop" ? "Laptops in Egypt" : category === "gpu" ? "Graphics cards in Egypt" : "Laptops & graphics cards";
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8"))
@@ -196,7 +199,7 @@ async function serveCategoryPage(res, searchParams) {
 }
 
 async function serveHomePage(res) {
-  const products = (await fetchProducts()).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
+  const products = (await fetchProducts({ includeViews: true })).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
   const sections = ["laptop", "gpu"].map((type) => {
     const items = products.filter((product) => product.type === type);
     return `<section class="store-product-section"><div class="catalog-heading"><h2>${type === "laptop" ? "Laptops" : "Graphics cards"}</h2><a class="store-view-all" href="/category.html?type=${type}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 10))}</div></section>`;
@@ -260,6 +263,14 @@ function serializeCookie(name, value, options = {}) {
   return cookie;
 }
 
+function calculatePublicViews(productId, count) {
+  if (!Number.isSafeInteger(count) || count < 0) return undefined;
+  const hash = crypto.createHash("sha256").update(productId.toLowerCase()).digest();
+  const seed = 1000 + (hash.readUInt32BE(0) % 4001);
+  const offset = 1 + (hash.readUInt32BE(4) % 20);
+  return seed + 7 * count + offset;
+}
+
 async function recordProductView(req, reply, productId, cookies, session) {
   const headers = { "Cache-Control": "no-store" };
   if (!PRODUCT_ID_PATTERN.test(productId)) {
@@ -294,8 +305,8 @@ async function recordProductView(req, reply, productId, cookies, session) {
     reply(404, { error: "Product not found" }, headers);
     return;
   }
-  const count = Number(recordedViews);
-  if (!Number.isSafeInteger(count) || count < 0) {
+  const views = calculatePublicViews(productId, Number(recordedViews));
+  if (!Number.isSafeInteger(views)) {
     reply(503, { error: "Product views are temporarily unavailable." }, headers);
     return;
   }
@@ -308,14 +319,7 @@ async function recordProductView(req, reply, productId, cookies, session) {
       secure: Boolean(req.socket?.encrypted || req.headers["x-forwarded-proto"] === "https"),
     });
   }
-  if (SHOW_ACTUAL_PRODUCT_VIEWS) {
-    reply(200, { value: count, mode: "actual" }, headers);
-    return;
-  }
-  const productHash = crypto.createHash("sha256").update(productId.toLowerCase()).digest();
-  const seed = 1000 + (productHash.readUInt32BE() % 4001);
-  const boost = crypto.randomInt(1, 21);
-  reply(200, { value: seed + 7 * count + boost, mode: "boosted" }, headers);
+  reply(200, { value: views, mode: "boosted" }, headers);
 }
 
 function base64UrlEncode(input) {
@@ -1068,6 +1072,7 @@ function productCardData(product) {
     shortName: product.shortName,
     title: product.title,
     ...catalogCardText(product),
+    views: calculatePublicViews(product.id, product.actualViews),
     price: product.price,
     currency: product.currency,
     description: String(product.description || "").slice(0, 420),
@@ -1408,7 +1413,7 @@ async function handleApi(req, res, pathname, searchParams) {
             ids: idsRaw,
             category,
             companyId,
-            includeViews: adminView,
+            includeViews: adminView || view === "card",
           });
           const results = filterProducts(products, {
             search: searchParams.get("search") || "",

@@ -58,7 +58,9 @@ global.fetch = async (url, options) => {
   const page = selected.slice(offset, offset + Number(params.get('limit') || 500));
   const withViews = params.get('select')?.includes('product_view_totals');
   return Response.json(withViews ? page.map(product => ({
-    ...product, product_view_totals: { view_count: recordedVisitors.get(product.id)?.size || 0 },
+    ...product, product_view_totals: recordedVisitors.has(product.id)
+      ? { view_count: recordedVisitors.get(product.id).size }
+      : null,
   })) : page);
 };
 const server = require('../../server');
@@ -76,25 +78,21 @@ function adminHeaders() {
   return { cookie: `sessionId=${header}.${payload}.${signature}` };
 }
 
-test('product view display stays separate from the count and deduplicates a returning browser', async () => {
+test('calculated views stay consistent across public surfaces and repeat visits', async () => {
   const id = products[0].id;
   const endpoint = `/api/product-views/${id}`;
-  const actualMode = process.env.PRODUCT_VIEW_DISPLAY === 'actual';
-  const seed = 1000 + createHash('sha256').update(id).digest().readUInt32BE() % 4001;
+  const hash = createHash('sha256').update(id).digest();
+  const startingViews = 1000 + hash.readUInt32BE(0) % 4001 + 1 + hash.readUInt32BE(4) % 20;
   const assertMetric = async (response, actualViews) => {
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    const metric = await response.json();
-    assert.deepEqual(Object.keys(metric).sort(), ['mode', 'value']);
-    if (actualMode) {
-      assert.deepEqual(metric, { mode: 'actual', value: actualViews });
-    } else {
-      assert.equal(metric.mode, 'boosted');
-      const noise = metric.value - seed - 7 * actualViews;
-      assert.ok(noise >= 1 && noise <= 20);
-    }
+    assert.deepEqual(await response.json(), { mode: 'boosted', value: startingViews + 7 * actualViews });
   };
   try {
+    const pristine = await (await get(`/api/products?view=card&ids=${id}`)).json();
+    assert.equal(pristine[0].views, startingViews);
+    assert.equal(viewRequests.length, 0);
+
     const first = await get(endpoint, { method: 'POST' });
     const cookie = first.headers.get('set-cookie');
     assert.match(cookie, /^nourProductViewer=[a-f0-9-]+; Path=\/api\/product-views;/);
@@ -110,6 +108,20 @@ test('product view display stays separate from the count and deduplicates a retu
     await assertMetric(await get(endpoint, { method: 'POST' }), 2);
     await assertMetric(await get(endpoint, { method: 'POST', headers: adminHeaders() }), 2);
     assert.equal(viewRequests.at(-1).hash, null);
+
+    const displayed = (startingViews + 14).toLocaleString('en-EG');
+    for (const path of ['/', '/category.html?type=laptop', `/laptop.html?id=${id}`]) {
+      const html = await (await get(path)).text();
+      assert.ok(html.includes(`>Views · ${displayed}<`));
+      assert.ok(!html.includes('"actualViews"'));
+      if (path.startsWith('/laptop.html')) {
+        assert.match(html, /<meta name="description" content="[^"]+\| Views · [\d,]+"/);
+        assert.ok(html.includes(`| Views · ${displayed}"`));
+      }
+    }
+    const cards = await (await get(`/api/products?view=card&ids=${id}`)).json();
+    assert.equal(cards[0].views, startingViews + 14);
+    assert.ok(!Object.hasOwn(cards[0], 'actualViews'));
 
     const crossSite = await get(endpoint, { method: 'POST', headers: { 'sec-fetch-site': 'cross-site' } });
     assert.equal(crossSite.status, 403);

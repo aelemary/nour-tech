@@ -11,6 +11,9 @@ const backend = http.createServer((req, res) => {
     if (url.searchParams.has('type')) data = data.filter(p => `eq.${p.type}` === url.searchParams.get('type'));
     const offset = Number(url.searchParams.get('offset') || 0);
     data = data.slice(offset, offset + Number(url.searchParams.get('limit') || 500));
+    if (url.searchParams.get('select')?.includes('product_view_totals')) {
+      data = data.map(product => ({ ...product, product_view_totals: null }));
+    }
   }
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
