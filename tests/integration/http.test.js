@@ -82,7 +82,7 @@ test('calculated views stay consistent across public surfaces and repeat visits'
   const id = products[0].id;
   const endpoint = `/api/product-views/${id}`;
   const hash = createHash('sha256').update(id).digest();
-  const startingViews = 1000 + hash.readUInt32BE(0) % 4001 + 1 + hash.readUInt32BE(4) % 20;
+  const startingViews = 1000 + hash.readUInt32BE(0) % 4001;
   const assertMetric = async (response, actualViews) => {
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');

@@ -35,7 +35,7 @@ Products are stored in one `products` table and differentiated by `type`. Shared
 
 The storefront displays prices in EGP. Orders retain the product title and unit price when submitted. Apply [the order history migration](migrations/20261206_preserve_order_items_on_product_removal.sql) to the active Supabase database before deploying the listing removal change. It backfills historical titles and lets a product be removed without deleting its order items.
 
-Apply [the product views migration](migrations/20261206200000_add_product_views.sql) to enable view tracking. A visible product page counts at most once per browser cookie per 24 hours, excluding signed-in admins. The public Views number combines a fixed per-product starting value of 1,000 to 5,000, a fixed per-product offset of 1 to 20, and seven times the recorded count. The tiles, product pages, and product meta descriptions use the same calculation. The admin dashboard displays the recorded total.
+Apply [the product views migration](migrations/20261206200000_add_product_views.sql) to enable view tracking. A visible product page counts at most once per browser cookie per 24 hours, excluding signed-in admins. The public Views number combines a fixed per-product starting value of 1,000 to 5,000 and seven times the recorded count. The tiles, product pages, and product meta descriptions use the same calculation. The admin dashboard displays the recorded total.
 
 ## Development
 

@@ -267,8 +267,7 @@ function calculatePublicViews(productId, count) {
   if (!Number.isSafeInteger(count) || count < 0) return undefined;
   const hash = crypto.createHash("sha256").update(productId.toLowerCase()).digest();
   const seed = 1000 + (hash.readUInt32BE(0) % 4001);
-  const offset = 1 + (hash.readUInt32BE(4) % 20);
-  return seed + 7 * count + offset;
+  return seed + 7 * count;
 }
 
 async function recordProductView(req, reply, productId, cookies, session) {
