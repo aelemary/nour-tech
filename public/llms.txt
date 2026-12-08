@@ -1,6 +1,6 @@
 # Nour Tech Egypt
 
-> Nour Tech (نور تك) is an Egypt-focused online store for laptops and graphics cards. Prices are in Egyptian pounds (EGP). Delivery is available across Egypt.
+> Nour Tech (نور تك) is an Egypt-focused online store for laptops, graphics cards, storage, RAM, and other computer hardware. Prices are in Egyptian pounds (EGP). Delivery is available across Egypt.
 
 ## Shopping
 - [Store](https://nourtecheg.com/): Products, buying guidance, and common questions.

@@ -7,9 +7,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const breadcrumb = document.querySelector('.detail-layout .breadcrumbs a[href^="/category.html"]');
   const category = new URLSearchParams(categoryPage ? window.location.search : breadcrumb?.search)
     .get("type")?.toLowerCase();
-  if (category === "laptop" || category === "gpu") {
-    const categoryLink = nav.querySelector(`a[href="/category.html?type=${category}"]`);
-    categoryLink?.setAttribute("aria-current", categoryPage ? "page" : "location");
+  if (categoryPage || breadcrumb) {
+    const exactLink = Array.from(nav.querySelectorAll("a")).find((link) =>
+      link.getAttribute("href") === `/category.html?type=${category}`
+    );
+    const catalogLink = exactLink || nav.querySelector('a[href="/category.html"]');
+    catalogLink?.setAttribute("aria-current", categoryPage && (exactLink || !category) ? "page" : "location");
   }
 
   const setOpen = (open) => {

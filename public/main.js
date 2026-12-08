@@ -6,30 +6,8 @@ const state = {
 };
 let inventoryStatusEl = null;
 let statusTimer = null;
-const CATEGORY_LABELS = {
-  laptop: "Laptops",
-  gpu: "GPUs",
-};
-
-const STOREFRONT_CATEGORIES = ["laptop", "gpu"];
-const CATEGORY_ORDER = ["laptop", "gpu"];
+const catalog = window.NourCatalog;
 const FEATURED_LAPTOP_ID = "baf031a7-c94d-477a-adef-90e7b3da603a";
-
-function formatCategoryLabel(type) {
-  const normalized = String(type || "").trim().toLowerCase();
-  if (!normalized) return "Products";
-  if (CATEGORY_LABELS[normalized]) return CATEGORY_LABELS[normalized];
-  if (normalized === "ram") return "RAM";
-  const title = normalized
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-  return title.endsWith("s") ? title : `${title}s`;
-}
-
-function normalizeCategory(type) {
-  const normalized = String(type || "").trim().toLowerCase();
-  return normalized || "other";
-}
 
 function escapeHtml(value = "") {
   return String(value)
@@ -101,34 +79,6 @@ function populateCompanyFilter(companies = []) {
   }
 }
 
-function populateCategoryFilter(products = []) {
-  const select = document.getElementById("filter-category");
-  if (!select) return;
-  const current = select.value;
-  const knownOrder = Object.keys(CATEGORY_LABELS);
-  const dynamicTypes = Array.from(
-    new Set(
-      (products || [])
-        .map((product) => String(product.type || "").trim().toLowerCase())
-        .filter(Boolean)
-    )
-  );
-  const types = [
-    ...knownOrder.filter((type) => dynamicTypes.includes(type)),
-    ...dynamicTypes.filter((type) => !knownOrder.includes(type)).sort(),
-  ];
-  select.innerHTML = `<option value="">All categories</option>`;
-  types.forEach((type) => {
-    const option = document.createElement("option");
-    option.value = type;
-    option.textContent = formatCategoryLabel(type);
-    select.appendChild(option);
-  });
-  if (current && types.includes(current)) {
-    select.value = current;
-  }
-}
-
 function setupHeaderSearch() {
   const form = document.getElementById("header-search");
   if (!form) return;
@@ -144,26 +94,17 @@ function setupHeaderSearch() {
 
 function groupProducts(products) {
   return products.reduce((acc, product) => {
-    const type = normalizeCategory(product.type);
+    const type = product.type;
     if (!acc[type]) acc[type] = [];
     acc[type].push(product);
     return acc;
   }, {});
 }
 
-function orderedCategories(grouped) {
-  return [
-    ...CATEGORY_ORDER.filter((type) => grouped[type]?.length),
-    ...Object.keys(grouped)
-      .filter((type) => !CATEGORY_ORDER.includes(type))
-      .sort((a, b) => formatCategoryLabel(a).localeCompare(formatCategoryLabel(b))),
-  ];
-}
-
 function createProductCard(product) {
   const card = document.createElement("article");
   card.className = "product-card rail-card";
-  const typeLabel = formatCategoryLabel(product.type);
+  const typeLabel = catalog.heading(product.type);
   const brandLabel = product.company?.name || "Unassigned";
   const image = product.images?.[0] || "/data/nourtechsmall.png";
   const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
@@ -190,8 +131,8 @@ function createProductCard(product) {
 function setMerchandisingImages(products) {
   const laptop =
     products.find((product) => product.id === FEATURED_LAPTOP_ID) ||
-    products.find((product) => normalizeCategory(product.type) === "laptop");
-  const gpu = products.find((product) => normalizeCategory(product.type) === "gpu");
+    products.find((product) => product.type === "laptop");
+  const gpu = products.find((product) => product.type === "gpu");
   const mappings = [
     ["category-laptop-image", laptop],
     ["category-gpu-image", gpu],
@@ -242,24 +183,25 @@ function renderProducts(products) {
   toggleEmptyState(true);
   const fragment = document.createDocumentFragment();
   const grouped = groupProducts(products);
-  const categoryOrder = orderedCategories(grouped);
+  const categoryOrder = Object.keys(catalog.labels).filter((type) => grouped[type]?.length);
   categoryOrder.forEach((type) => {
     const items = grouped[type] || [];
-    if (!items.length) return;
+    const laptop = type === "laptop";
+    const featured = laptop || type === "gpu";
     const section = document.createElement("section");
     section.className = `catalog-section store-product-section store-product-section-${type}`;
     section.innerHTML = `
       <div class="catalog-heading">
         <div>
-          <span class="store-section-kicker">${type === "laptop" ? "Work, create and play anywhere" : "Desktop performance starts here"}</span>
-          <h2>${formatCategoryLabel(type)}</h2>
+          ${featured ? `<span class="store-section-kicker">${laptop ? "Work, create and play anywhere" : "Desktop performance starts here"}</span>` : ""}
+          <h2>${escapeHtml(catalog.heading(type))}</h2>
         </div>
-        <a class="store-view-all" href="/category.html?type=${encodeURIComponent(type)}">View all ${items.length}</a>
+        <a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a>
       </div>
-      <div class="store-promo-band">
-        <strong>${type === "laptop" ? "Find your next everyday machine" : "Give your PC the graphics power it deserves"}</strong>
-        <span>${type === "laptop" ? "Compare processors, memory, storage and displays." : "Explore GPUs for gaming, creation and demanding workloads."}</span>
-      </div>
+      ${featured ? `<div class="store-promo-band">
+        <strong>${laptop ? "Find your next everyday machine" : "Give your PC the graphics power it deserves"}</strong>
+        <span>${laptop ? "Compare processors, memory, storage and displays." : "Explore GPUs for gaming, creation and demanding workloads."}</span>
+      </div>` : ""}
       <div class="store-product-grid"></div>
     `;
     const grid = section.querySelector(".store-product-grid");
@@ -276,12 +218,8 @@ async function init() {
   setupHeaderSearch();
   try {
     const initial = document.getElementById("catalog-data");
-    const inventory = initial ? JSON.parse(initial.textContent) : (await Promise.all(
-      STOREFRONT_CATEGORIES.map((type) => loadInventory({ type }))
-    )).flat();
-    state.allProducts = (inventory || []).filter((product) =>
-      STOREFRONT_CATEGORIES.includes(normalizeCategory(product.type))
-    );
+    const inventory = initial ? JSON.parse(initial.textContent) : await loadInventory();
+    state.allProducts = (inventory || []).filter((product) => catalog.type(product.type));
     setMerchandisingImages(state.allProducts);
     renderProducts(state.allProducts);
   } catch (error) {

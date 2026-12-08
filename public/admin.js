@@ -212,6 +212,13 @@ function toggleCategoryFields(categoryValue) {
   document.querySelectorAll(".laptop-only").forEach((field) => {
     field.hidden = category && category !== "laptop";
   });
+  const manualSpecs = document.querySelector('#product-form textarea[name="manualSpecs"]');
+  const examples = {
+    hdd: 'Capacity: 4 TB, Interface: USB 3.2, Form Factor: 2.5-inch',
+    storage: 'Capacity: 1 TB, Interface: NVMe PCIe 4.0, Form Factor: M.2 2280',
+    ram: 'Capacity: 16 GB, Memory Type: DDR4, Speed: 3200 MT/s, Form Factor: UDIMM',
+  };
+  manualSpecs.placeholder = examples[category] || "Battery: 56Wh, Weight: 1.6kg";
 }
 
 function resetProductForm() {

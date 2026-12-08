@@ -5,7 +5,8 @@ const fsSync = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const seo = require("./lib/seo");
-const { catalogCardText } = require("./lib/catalog-card");
+const { catalogCardText, componentSpecs } = require("./lib/catalog-card");
+const catalog = require("./public/catalog-categories");
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -109,13 +110,15 @@ function escapeXml(value = "") {
 async function serveSitemap(res) {
   const pages = [
     { path: "/", changefreq: "weekly", priority: "1.0" },
-    { path: "/category.html?type=laptop", changefreq: "daily", priority: "0.9" },
-    { path: "/category.html?type=gpu", changefreq: "daily", priority: "0.9" },
     { path: "/category.html", changefreq: "daily", priority: "0.8" },
     { path: "/contact.html", changefreq: "monthly", priority: "0.5" },
     { path: "/shipping-returns.html", changefreq: "monthly", priority: "0.4" },
   ];
   const products = await fetchProducts();
+  const stockedTypes = new Set(products.map((product) => catalog.type(product.type)).filter(Boolean));
+  for (const type of stockedTypes) {
+    pages.push({ path: catalog.url(type), changefreq: "daily", priority: "0.9" });
+  }
   (products || []).forEach((product) => {
     if (!product?.id) return;
     pages.push({
@@ -148,6 +151,7 @@ async function serveProductPage(res, productId) {
   }
   const { actualViews, ...product } = record;
   product.views = calculatePublicViews(product.id, actualViews);
+  product.componentSpecs = componentSpecs(product);
 
   const productName = truncateText(product.title || product.shortName, 105);
   const title = `${productName} | ${product.company?.name || "Nour Tech"} | Nour Tech Egypt`;
@@ -161,7 +165,7 @@ async function serveProductPage(res, productId) {
   const image = seo.productImageUrls(product)[0];
   const structuredData = { "@context": "https://schema.org", "@graph": [
     seo.productSchema(product),
-    seo.breadcrumbs([["Home", `${SITE_URL}/`], [product.type === "gpu" ? "Graphics cards" : "Laptops", `${SITE_URL}/category.html?type=${product.type === "gpu" ? "gpu" : "laptop"}`], [product.title, canonical]]),
+    seo.breadcrumbs([["Home", `${SITE_URL}/`], [catalog.heading(product.type), `${SITE_URL}${catalog.url(product.type)}`], [product.title, canonical]]),
   ].filter(Boolean) };
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
     .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
@@ -169,57 +173,44 @@ async function serveProductPage(res, productId) {
 }
 
 async function serveCategoryPage(res, searchParams) {
-  const type = String(searchParams.get("type") || "").toLowerCase();
-  const category = ["laptop", "gpu"].includes(type) ? type : "";
-  const title = category === "laptop"
-    ? "Nour Tech Laptop Store Egypt | Shop Laptops"
-    : category === "gpu"
-      ? "Nour Tech Egypt | Buy GPUs & Graphics Cards"
-      : "Nour Tech Egypt | Computer Store for Laptops & GPUs";
-  const description = category === "laptop"
-    ? "Shop laptops in Egypt from Nour Tech for gaming, work, and study. Compare brands, EGP prices, and detailed specifications."
-    : category === "gpu"
-      ? "Buy graphics cards in Egypt from Nour Tech. Compare GPU brands, EGP prices, and detailed specifications."
-      : "Browse laptops and graphics cards in Egypt from Nour Tech. Compare brands, prices in EGP, and detailed specifications.";
-  const canonical = category ? `${SITE_URL}/category.html?type=${category}` : `${SITE_URL}/category.html`;
+  const category = catalog.type(searchParams.get("type"));
+  const { heading, title, description } = catalog.page(category);
+  const canonical = `${SITE_URL}${catalog.url(category)}`;
   const facets = seo.readCatalogFacets(searchParams);
   const hasFacet = Boolean(facets.search || facets.brands.length || facets.minPrice !== null || facets.maxPrice !== null);
-  const products = (await fetchProducts({ includeViews: true })).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
+  const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
   const filtered = seo.filterCatalog(products, searchParams);
-  const heading = category === "laptop" ? "Laptops in Egypt" : category === "gpu" ? "Graphics cards in Egypt" : "Laptops & graphics cards";
+  const stockedTypes = new Set(products.map((product) => product.type));
+  const links = ["", ...Object.keys(catalog.labels).filter((type) => stockedTypes.has(type) || type === category)]
+    .map((type) => `<a href="${catalog.url(type)}"${type === category ? ' aria-current="page"' : ""}>${seo.escapeHtml(catalog.heading(type))}</a>`).join("");
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8"))
-    .replace('<h1 id="category-title">Catalog Search</h1>', `<h1 id="category-title">${heading}</h1>`)
+    .replace('<h1 id="category-title">Catalog Search</h1>', `<h1 id="category-title">${seo.escapeHtml(heading)}</h1>`)
+    .replace('id="catalog-categories"></nav>', `id="catalog-categories">${links}</nav>`)
     .replace('<div id="category-results" class="catalog-grid category-results-grid"></div>', () => `<div id="category-results" class="catalog-grid category-results-grid">${seo.renderCards(filtered)}</div>`);
   sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, {
     title, description, canonical, image: `${SITE_URL}/hero-hardware-studio.webp`,
-    robots: hasFacet ? "noindex, follow" : "index, follow, max-image-preview:large",
+    robots: hasFacet || (category && !stockedTypes.has(category)) ? "noindex, follow" : "index, follow, max-image-preview:large",
     structuredData: { "@context": "https://schema.org", "@type": "CollectionPage", name: heading, url: canonical,
       mainEntity: { "@type": "ItemList", itemListElement: filtered.map((product, index) => ({ "@type": "ListItem", position: index + 1, name: product.title, url: seo.productUrl(product) })) } },
   }), products), "text/html; charset=utf-8");
 }
 
 async function serveHomePage(res) {
-  const products = (await fetchProducts({ includeViews: true })).filter((product) => ["laptop", "gpu"].includes(product.type)).map(productCardData);
-  const sections = ["laptop", "gpu"].map((type) => {
+  const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
+  const sections = Object.keys(catalog.labels).map((type) => {
     const items = products.filter((product) => product.type === type);
-    return `<section class="store-product-section"><div class="catalog-heading"><h2>${type === "laptop" ? "Laptops" : "Graphics cards"}</h2><a class="store-view-all" href="/category.html?type=${type}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 10))}</div></section>`;
+    if (!items.length) return "";
+    return `<section class="store-product-section"><div class="catalog-heading"><h2>${seo.escapeHtml(catalog.heading(type))}</h2><a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 10))}</div></section>`;
   }).join("");
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "index.html"), "utf8"))
     .replace('<div id="results" class="catalog-stack storefront-catalog"></div>', () => `<div id="results" class="catalog-stack storefront-catalog">${sections}</div>`);
   sendText(res, 200, seo.bootstrap(template, products), "text/html; charset=utf-8");
 }
 
-function productFeedDescription(product) {
-  return String(product.description || product.shortName || product.title || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 5000);
-}
-
 async function serveMerchantFeed(res) {
   const products = await fetchProducts();
   const items = products
-    .filter((product) => ["laptop", "gpu"].includes(String(product.type || "").toLowerCase()))
+    .filter((product) => catalog.type(product.type))
     .filter((product) => seo.hasPrice(product.price))
     .flatMap((product) => {
       const [primaryImage, ...additionalImages] = seo.productImageUrls(product);
@@ -227,10 +218,10 @@ async function serveMerchantFeed(res) {
       const brand = product.company?.name;
       const gallery = additionalImages.slice(0, 10)
         .map((url) => `<g:additional_image_link>${escapeXml(url)}</g:additional_image_link>`).join("");
-      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(productFeedDescription(product))}</g:description><g:link>${escapeXml(seo.productUrl(product))}</g:link><g:image_link>${escapeXml(primaryImage)}</g:image_link>${gallery}<g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
+      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(seo.productFeedDescription(product))}</g:description><g:link>${escapeXml(seo.productUrl(product))}</g:link><g:image_link>${escapeXml(primaryImage)}</g:image_link>${gallery}<g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
     })
     .join("");
-  const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>In-stock laptops and graphics cards from Nour Tech Egypt</description>${items}</channel></rss>`;
+  const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>In-stock laptops and computer hardware from Nour Tech Egypt</description>${items}</channel></rss>`;
   sendText(res, 200, feed, "application/xml; charset=utf-8");
 }
 
@@ -1428,7 +1419,7 @@ async function handleApi(req, res, pathname, searchParams) {
           if (!requireAuth(req, res, session, { admin: true })) return;
           const body = await parseBody(req);
           const incomingType = normalizeProductType(body?.category || body?.type || forcedCategory);
-          if (!body || !incomingType || !body.companyId || !body.title || body.price === "" || body.price == null) {
+          if (!body || !catalog.type(incomingType) || !body.companyId || !body.title || body.price === "" || body.price == null) {
             reply(400, { error: "Missing category, companyId, title, or price" });
             return;
           }

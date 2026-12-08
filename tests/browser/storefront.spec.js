@@ -68,6 +68,21 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   await context.close();
 });
 
+test('hard drives can be browsed from the full catalog and added to the cart', async ({ page }) => {
+  await page.goto('/');
+  const catalog = page.locator('#site-nav');
+  const menu = page.locator('.nav-toggle');
+  if (await menu.isVisible()) await menu.click();
+  await catalog.getByRole('link', { name: 'All products', exact: true }).click();
+  await page.locator('#catalog-categories').getByRole('link', { name: 'Hard Drives', exact: true }).click();
+  await expect(page.locator('.product-title a')).toHaveText('Fixture external hard drive');
+  await page.locator('.product-title a').click();
+  await expect(page.locator('.breadcrumbs').getByRole('link', { name: 'Hard Drives' })).toBeVisible();
+  await expect(page.locator('.detail-specs')).toContainText('4 TB');
+  await page.locator('[data-add-cart]').click();
+  await expect(page.locator('#cart-count')).toHaveText('1');
+});
+
 test('reduced motion stops autoplay and manual slide controls remain usable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

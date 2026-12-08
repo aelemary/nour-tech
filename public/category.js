@@ -5,11 +5,7 @@ const state = {
   companies: [],
 };
 
-const CATEGORY_LABELS = {
-  laptop: "Laptops",
-  gpu: "GPUs",
-};
-const STOREFRONT_CATEGORIES = ["laptop", "gpu"];
+const catalog = window.NourCatalog;
 
 function escapeHtml(value = "") {
   return String(value)
@@ -19,16 +15,6 @@ function escapeHtml(value = "") {
     .replace(/"/g, "&quot;");
 }
 
-function formatCategoryLabel(type) {
-  const normalized = String(type || "").trim().toLowerCase();
-  if (!normalized) return "Products";
-  if (CATEGORY_LABELS[normalized]) return CATEGORY_LABELS[normalized];
-  const title = normalized
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-  return title.endsWith("s") ? title : `${title}s`;
-}
-
 function setMetaContent(selector, content) {
   const element = document.querySelector(selector);
   if (element) element.setAttribute("content", content);
@@ -36,20 +22,11 @@ function setMetaContent(selector, content) {
 
 function updateCategorySeo(filters) {
   const category = filters.category;
-  const label = category === "laptop" ? "Laptops" : category === "gpu" ? "Graphics Cards" : "Laptops & Graphics Cards";
-  const description = category === "laptop"
-    ? "Shop laptops in Egypt from Nour Tech, a laptop store for gaming, work, and study. Compare brands, prices in EGP, and detailed specifications."
-    : category === "gpu"
-      ? "Buy graphics cards in Egypt from Nour Tech. Compare GPU brands, prices in EGP, and detailed specifications for gaming and creative work."
-      : "Browse laptops and buy graphics cards in Egypt from Nour Tech. Compare brands, prices in EGP, and detailed specifications.";
-  const canonicalUrl = new URL("/category.html", "https://nourtecheg.com");
-  if (category) canonicalUrl.searchParams.set("type", category);
+  const { title, description } = catalog.page(category);
+  const canonicalUrl = new URL(catalog.url(category), "https://nourtecheg.com");
   const hasFacet = Boolean(filters.search || filters.brands.length || filters.minPrice || filters.maxPrice);
-  document.title = category === "laptop"
-    ? "Nour Tech Laptop Store Egypt | Shop Laptops"
-    : category === "gpu"
-      ? "Nour Tech Egypt | Buy GPUs & Graphics Cards"
-      : "Nour Tech Egypt | Computer Store for Laptops & GPUs";
+  const emptyCategory = category && !state.products.some((product) => product.type === category);
+  document.title = title;
   setMetaContent('meta[name="description"]', description);
   setMetaContent('meta[property="og:title"]', document.title);
   setMetaContent('meta[property="og:description"]', description);
@@ -62,7 +39,7 @@ function updateCategorySeo(filters) {
   }
   canonical.href = canonicalUrl.href;
   let robots = document.querySelector('meta[name="robots"]');
-  if (hasFacet) {
+  if (hasFacet || emptyCategory) {
     if (!robots) {
       robots = document.createElement("meta");
       robots.name = "robots";
@@ -126,6 +103,8 @@ function productText(product) {
     product.description,
     product.company?.name,
     product.type,
+    catalog.heading(product.type),
+    product.cardSpecs,
     product.gpu,
     product.cpu,
     product.ram,
@@ -156,7 +135,7 @@ function readFilters() {
     return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? value : "";
   };
   return {
-    category: STOREFRONT_CATEGORIES.includes(type) ? type : "",
+    category: catalog.type(type),
     search: String(params.get("search") || "").trim(),
     brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
     minPrice: price("minPrice"),
@@ -325,7 +304,7 @@ function setupFilters() {
 function createProductCard(product) {
   const card = document.createElement("article");
   card.className = "product-card";
-  const typeLabel = formatCategoryLabel(product.type);
+  const typeLabel = catalog.heading(product.type);
   const brandLabel = product.company?.name || "Unassigned";
   const image = product.images?.[0] || "/data/nourtechsmall.png";
   const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
@@ -353,20 +332,13 @@ function updateHead(filters, count) {
   const subtitle = document.getElementById("category-subtitle");
   const resultCount = document.getElementById("result-count");
   const resultContext = document.getElementById("result-context");
-  const categoryLabel = filters.category ? formatCategoryLabel(filters.category) : "";
-  if (title) {
-    title.textContent = filters.category === "laptop"
-      ? "Laptop Store Egypt"
-      : filters.category === "gpu"
-        ? "Buy Graphics Cards in Egypt"
-        : "Laptops & Graphics Cards in Egypt";
-  }
+  if (title) title.textContent = catalog.page(filters.category).heading;
   if (subtitle) {
     subtitle.textContent = filters.category === "laptop"
       ? "Compare genuine laptops for gaming, work, study, and everyday performance."
       : filters.category === "gpu"
         ? "Compare GPUs for gaming, streaming, editing, and creative work."
-        : "Compare genuine laptops and graphics cards with clear prices in EGP.";
+        : "Compare brands, specifications, and prices in EGP.";
   }
   if (resultCount) resultCount.textContent = `${count} product${count === 1 ? "" : "s"}`;
   const activeFilters = filters.brands.length + [filters.minPrice, filters.maxPrice].filter(Boolean).length;
@@ -401,8 +373,6 @@ function renderProducts() {
 
 function applyInitialParams() {
   const params = new URLSearchParams(window.location.search);
-  const requestedType = String(params.get("type") || "").toLowerCase();
-  const type = STOREFRONT_CATEGORIES.includes(requestedType) ? requestedType : "";
   const search = params.get("search") || "";
   const headerInput = document.querySelector("#header-search input[name='search']");
   if (headerInput && search) headerInput.value = search;
@@ -421,15 +391,10 @@ async function init() {
   }
   try {
     const initial = document.getElementById("catalog-data");
-    const products = initial ? JSON.parse(initial.textContent) : (await Promise.all(
-      STOREFRONT_CATEGORIES.map((type) => fetchJSON(`${API_BASE}/products?view=card&type=${encodeURIComponent(type)}`))
-    )).flat();
-    state.products = (products || []).filter((product) =>
-      STOREFRONT_CATEGORIES.includes(String(product.type || "").trim().toLowerCase())
-    );
+    const products = initial ? JSON.parse(initial.textContent) : await fetchJSON(`${API_BASE}/products?view=card`);
+    state.products = (products || []).filter((product) => catalog.type(product.type));
     applyInitialParams();
     const filters = readFilters();
-    updateCategorySeo(filters);
     populateBrandFilters(
       state.products.filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category),
       filters

@@ -1,6 +1,11 @@
 // A read-only local fixture backend: never loads .env or contacts production.
 const http = require('node:http');
-const { products } = require('./fixtures');
+const { products: baseProducts } = require('./fixtures');
+const products = [...baseProducts, {
+  id: '55555555-5555-4555-8555-555555555555', type: 'hdd', title: 'Fixture external hard drive',
+  price: 3500, images: ['/hero-hardware-studio.webp'], brands: { id: 'drive-brand', name: 'Drive Brand' },
+  specs_raw: { manual: { Capacity: '4 TB', Interface: 'USB 3.2' } },
+}];
 const backend = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'POST' && url.pathname === '/rest/v1/rpc/record_product_view') {

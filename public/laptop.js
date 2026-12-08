@@ -1,4 +1,5 @@
 const API_BASE = "/api";
+const catalog = window.NourCatalog;
 let statusTimer = null;
 const TYPE_LABELS = {
   laptop: "Laptop",
@@ -274,19 +275,20 @@ const TYPE_SPEC_FIELDS = {
     { label: "Capacity", keys: ["hdd capacity", "ssd capacity", "storage capacity", "capacity"] },
     { label: "Interface", keys: ["interface", "serial ata", "sata"] },
     { label: "Drive Size", keys: ["hdd size", "drive size", "form factor"] },
-    { label: "Speed", keys: ["hdd speed", "read speed", "write speed"] },
+    { label: "Speed", keys: ["hdd speed", "speed", "read speed", "write speed"] },
   ],
   storage: [
     { label: "Capacity", keys: ["ssd capacity", "hdd capacity", "storage capacity", "capacity", "storage"] },
     { label: "Drive Type", keys: ["storage media", "drive type", "ssd form factor"] },
     { label: "Interface", keys: ["interface", "host interface", "serial ata", "sata"] },
+    { label: "Form Factor", keys: ["form factor", "ssd form factor"] },
     { label: "Read Speed", keys: ["read speed", "sequential read"] },
     { label: "Write Speed", keys: ["write speed", "sequential write"] },
   ],
   ram: [
-    { label: "Capacity", keys: ["internal memory", "memory capacity", "ram", "memory"] },
+    { label: "Capacity", keys: ["internal memory", "memory capacity", "ram", "memory", "capacity"] },
     { label: "Memory Type", keys: ["internal memory type", "memory type"] },
-    { label: "Speed", keys: ["memory clock speed", "memory speed"] },
+    { label: "Speed", keys: ["memory clock speed", "memory speed", "speed"] },
     { label: "Form Factor", keys: ["memory form factor", "form factor"] },
   ],
   monitor: [
@@ -345,6 +347,7 @@ function buildCuratedSpecs(product, warrantyLabel) {
   };
 
   fields.forEach((field) => addSpec(field.label, findSpecValue(entries, field.keys)));
+  (product.componentSpecs || []).forEach(([label, value]) => addSpec(label, value));
 
   addSpec("Graphics", product.gpu);
   addSpec("Processor", product.cpu);
@@ -424,7 +427,7 @@ function renderProduct(product) {
       ${renderImages(product.images, product.title)}
     </div>
     <div class="detail-copy">
-      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/category.html?type=${product.type === "gpu" ? "gpu" : "laptop"}">${product.type === "gpu" ? "Graphics cards" : "Laptops"}</a></nav>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="${catalog.url(product.type)}">${escapeHtml(catalog.heading(product.type))}</a></nav>
       <div class="detail-heading">
         <p class="badge">${escapeHtml(product.company?.name || "Unassigned")} • ${escapeHtml(typeLabel)}</p>
         <h1 class="detail-title">${escapeHtml(product.title)}</h1>

@@ -36,7 +36,7 @@
       </div>
     </div>
     <nav id="site-nav" class="store-nav">
-      <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/contact.html">Contact</a>
+      <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/category.html">All products</a><a href="/contact.html">Contact</a>
       <a href="/admin.html" data-requires-role="admin">Admin</a>
       <span id="nav-user" class="nav-user" hidden></span>
       <details class="nav-account-menu">

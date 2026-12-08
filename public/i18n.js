@@ -44,6 +44,16 @@
     "Laptops": "لابتوبات",
     "GPUs": "كروت شاشة",
     "Graphics Cards": "كروت الشاشة",
+    "Hard Drives": "هاردات HDD",
+    "SSDs & Storage": "وحدات SSD وتخزين",
+    "Processors": "معالجات",
+    "Motherboards": "لوحات أم",
+    "Power Supplies": "مزودات طاقة",
+    "Desktop PCs": "كمبيوتر مكتبي",
+    "Monitors": "شاشات",
+    "Printers": "طابعات",
+    "Accessories": "إكسسوارات",
+    "Compare brands, specifications, and prices in EGP.": "قارن الماركات والمواصفات والأسعار بالجنيه المصري.",
     "Contact": "تواصل معانا",
     "Sign Up": "اعمل حساب",
     "Login": "دخول",
@@ -430,6 +440,7 @@
   const arabicAttributes = {
     "What are you looking for?": "بتدور على إيه؟",
     "Search products": "دور على منتجات",
+    "Product categories": "أقسام المنتجات",
     "Toggle menu": "القائمة",
     "Search": "دور",
     "Name as it appears on the invoice": "الاسم زي ما هيظهر في الفاتورة",
@@ -451,7 +462,7 @@
   const arabicPageTitles = {
     "/": "نور تك مصر | لابتوبات وكروت شاشة",
     "/index.html": "نور تك مصر | لابتوبات وكروت شاشة",
-    "/category.html": "نور تك | لابتوبات وكروت شاشة في مصر",
+    "/category.html": "نور تك | لابتوبات وقطع كمبيوتر في مصر",
     "/laptop.html": "تفاصيل المنتج | نور تك مصر",
     "/checkout.html": "إتمام الطلب | نور تك مصر",
     "/cart.html": "السلة | نور تك مصر",
@@ -477,7 +488,7 @@
       const viewCount = key.match(/^Views · ([\d,]+)$/);
       const activeFilters = key.match(/^(\d+) active$/i);
       const filterSummary = key.match(/^(\d+) filters? applied$/i);
-      const productBadge = key.match(/^(.*?)\s*•\s*(Laptops|GPUs|Products)$/i);
+      const productBadge = key.match(/^(.*?)\s*•\s*(.+)$/);
       const egpPrice = key.match(/^EGP\s*([\d,]+)$/i);
       const egpRange = key.match(/^EGP\s*([\d,]+)\s*–\s*EGP\s*([\d,]+)$/i);
       const priceQuantity = key.match(/^(\d+)\s*×\s*EGP\s*([\d,]+)$/i);
@@ -488,10 +499,7 @@
       else if (viewCount) replacement = `المشاهدات · ${Number(viewCount[1].replaceAll(",", "")).toLocaleString("ar-EG")}`;
       else if (activeFilters) replacement = `${activeFilters[1]} فلتر شغال`;
       else if (filterSummary) replacement = `${filterSummary[1]} فلتر متطبق`;
-      else if (productBadge) {
-        const type = productBadge[2].toLowerCase();
-        replacement = `${productBadge[1]} • ${type === "laptops" ? "لابتوبات" : type === "gpus" ? "كروت شاشة" : "منتجات"}`;
-      }
+      else if (productBadge && Object.hasOwn(arabicText, productBadge[2])) replacement = `${productBadge[1]} • ${arabicText[productBadge[2]]}`;
       else if (egpPrice) replacement = `${egpPrice[1]} جنيه`;
       else if (egpRange) replacement = `${egpRange[1]} جنيه – ${egpRange[2]} جنيه`;
       else if (priceQuantity) replacement = `${priceQuantity[1]} × ${priceQuantity[2]} جنيه`;

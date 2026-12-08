@@ -11,6 +11,7 @@ let rows = products;
 let failed = false;
 let orderRows = [];
 let allowCatalogRemoval = false;
+let componentToCreate;
 const offsets = [];
 const recordedVisitors = new Map();
 const viewRequests = [];
@@ -47,9 +48,18 @@ global.fetch = async (url, options) => {
     }
     return Response.json([{ id }]);
   }
+  if (options.method === 'POST' && request.pathname === '/rest/v1/products') {
+    assert.ok(componentToCreate);
+    const listing = JSON.parse(options.body);
+    assert.equal(listing.type, componentToCreate.type);
+    const record = { ...listing, id: componentToCreate.id, brands: products[0].brands };
+    rows = [...rows, record];
+    return Response.json([record], { status: 201 });
+  }
   assert.equal(options.method, 'GET', 'database writes must use the explicit in-memory fixture');
   if (failed) return new Response('Fixture database unavailable', { status: 503 });
   if (request.pathname === '/rest/v1/orders') return Response.json(orderRows);
+  if (request.pathname === '/rest/v1/brands') return Response.json([products[0].brands]);
   let selected = rows;
   if (params.has('id')) selected = selected.filter(p => params.get('id').includes(p.id));
   if (params.has('type')) selected = selected.filter(p => `eq.${p.type}` === params.get('type'));
@@ -153,6 +163,47 @@ test('home and category expose product names and links without JavaScript', asyn
     assert.match(html, /id="catalog-data"/);
   }
 });
+
+test('admin can publish storage and RAM to the catalog, detail pages, and merchant feed', async () => {
+  const listings = [
+    { id: '55555555-5555-4555-8555-555555555555', type: 'hdd', title: 'Fixture external HDD', specs: 'Capacity: 4 TB, Interface: USB 3.2' },
+    { id: '66666666-6666-4666-8666-666666666666', type: 'storage', title: 'Fixture SSD', specs: 'Capacity: 1 TB, Interface: NVMe PCIe 4.0' },
+    { id: '77777777-7777-4777-8777-777777777777', type: 'ram', title: 'Fixture RAM kit', specs: 'Capacity: 32 GB, Memory Type: DDR5, Speed: 6000 MT/s' },
+  ];
+  try {
+    for (const listing of listings) {
+      componentToCreate = listing;
+      const response = await get('/api/products', {
+        method: 'POST',
+        headers: { ...adminHeaders(), 'content-type': 'application/json' },
+        body: JSON.stringify({ category: listing.type, companyId: products[0].brands.id,
+          title: listing.title, price: 2500, images: ['/data/fixture.webp'], manualSpecs: listing.specs }),
+      });
+      assert.equal(response.status, 201);
+      assert.equal((await response.json()).type, listing.type);
+      const category = await (await get(`/category.html?type=${listing.type}`)).text();
+      const grid = category.split('id="category-results"')[1].split('id="category-empty"')[0];
+      assert.ok(grid.includes(listing.title));
+      assert.ok(!grid.includes('Test Laptop'));
+      assert.ok(category.includes(`href="/category.html?type=${listing.type}" aria-current="page"`));
+      const detail = await (await get(`/laptop.html?id=${listing.id}`)).text();
+      assert.ok(detail.includes(`href="/category.html?type=${listing.type}"`));
+      assert.match(detail, /<dt>Capacity<\/dt><dd>/);
+    }
+    const home = await (await get('/')).text();
+    const sitemap = await (await get('/sitemap.xml')).text();
+    const feed = await (await get('/merchant-feed.xml')).text();
+    for (const listing of listings) {
+      assert.ok(home.includes(listing.title));
+      assert.ok(sitemap.includes(`/category.html?type=${listing.type}</loc>`));
+      assert.ok(feed.includes(`<g:id>${listing.id}</g:id>`));
+    }
+    assert.match(feed, /Memory Type: DDR5/);
+  } finally {
+    componentToCreate = undefined;
+    rows = products;
+  }
+});
 test('category facets filter initial HTML and are noindex with a clean canonical', async () => {
   const html = await (await get('/category.html?type=gpu&minPrice=10000&search=graphics')).text();
   assert.match(html, /name="robots" content="noindex, follow"/);
@@ -223,7 +274,7 @@ test('sitemap paginates beyond the database row limit without fabricated modific
   try {
     const response = await get('/sitemap.xml'); const xml = await response.text();
     assert.equal(response.status, 200);
-    assert.equal((xml.match(/<loc>/g) || []).length, 1007);
+    assert.equal((xml.match(/<loc>https:\/\/nourtecheg\.com\/laptop\.html\?id=/g) || []).length, 1001);
     assert.deepEqual(offsets, [0, 500, 1000]);
     assert.ok(!xml.includes('<lastmod>'));
   } finally { rows = products; }

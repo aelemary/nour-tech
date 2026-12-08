@@ -40,6 +40,12 @@ test('product image URLs exclude placeholders and unsafe URLs and preserve galle
     'https://nourtecheg.com/front.webp', 'https://nourtecheg.com/ports.webp',
   ]);
 });
+test('laptop feed descriptions add available specs without repeating the existing description', () => {
+  const listing = { ...product, description: 'Studio laptop with  intel i7.', gpu: 'RTX 5060', ram: '16 GB', storage: '1 TB SSD' };
+  assert.equal(seo.productFeedDescription(listing), 'Studio laptop with intel i7.\nGraphics: RTX 5060\nMemory: 16 GB\nStorage: 1 TB SSD');
+  assert.equal(seo.productFeedDescription({ ...listing, type: 'gpu' }), 'Studio laptop with intel i7.');
+  assert.equal(seo.productFeedDescription({ ...listing, description: '💻'.repeat(5001) }), '💻'.repeat(5000));
+});
 test('server cards contain real links and escaped text', () => {
   const html = seo.renderCards([product]);
   assert.match(html, /href="https:\/\/nourtecheg.com\/laptop.html\?id=test"/);

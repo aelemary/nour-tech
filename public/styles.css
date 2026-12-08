@@ -3564,6 +3564,37 @@ footer.store-footer {
   border: 0;
 }
 
+.catalog-category-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.25rem 1rem;
+}
+
+.catalog-category-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.85rem;
+  border: 1px solid #c7d7e6;
+  border-radius: 4px;
+  color: #17426c;
+  background: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.catalog-category-links a[aria-current="page"] {
+  border-color: #17426c;
+  color: #fff;
+  background: #17426c;
+}
+
+.catalog-category-links a:hover {
+  text-decoration: underline;
+}
+
 .store-catalog-page .category-filter-panel {
   padding: 1.25rem;
   background: #f4f8fb;
