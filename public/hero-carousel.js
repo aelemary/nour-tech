@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const hero = document.querySelector(".store-hero");
+  const hero = document.querySelector(".nt-carousel");
   const slides = Array.from(document.querySelectorAll("[data-hero-slide]"));
   const dots = Array.from(document.querySelectorAll("[data-hero-dot]"));
   const previous = document.querySelector("[data-hero-prev]");
@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activeIndex = (index + slides.length) % slides.length;
     slides.forEach((slide, slideIndex) => {
       const active = slideIndex === activeIndex;
-      const image = slide.querySelector(".hero-scene img[data-src]");
+      const image = slide.querySelector("img[data-src]");
       if (active && image) {
         image.src = image.dataset.src;
         delete image.dataset.src;
@@ -83,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
     gestureStart = null;
     hero.classList.remove("is-dragging");
     if (wasHorizontalSwipe) {
-      chooseSlide(distanceX < 0 ? activeIndex + 1 : activeIndex - 1);
+      chooseSlide((distanceX < 0) !== (document.documentElement.dir === "rtl") ? activeIndex + 1 : activeIndex - 1);
     } else {
       startTimer();
     }

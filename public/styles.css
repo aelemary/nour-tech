@@ -4996,7 +4996,7 @@ body.storefront-page {background:#f4f7fb;color:#102943}
 .nt-feature:before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a2039 0%,#12385f 34%,rgba(18,56,95,.92) 40%,transparent 68%);z-index:-1}
 [dir=rtl] .nt-feature:before {transform:scaleX(-1)}
 .nt-feature>div {padding:clamp(28px,3.4vw,50px);width:51%}
-.nt-feature h1 {font-family:inherit;font-size:clamp(34px,3.7vw,54px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-wrap:balance;margin:12px 0;color:white}
+.nt-feature :is(h1,h2) {font-family:inherit;font-size:clamp(34px,3.7vw,54px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-wrap:balance;margin:12px 0;color:white}
 .nt-feature p {max-width:390px;line-height:1.5;color:#d4e6f6;margin:0;font-size:16px}
 .nt-feature p:first-child {font-size:12px;font-weight:800;color:#85dfff;letter-spacing:.16em;text-transform:uppercase}
 .nt-actions {display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
@@ -5022,7 +5022,7 @@ body.storefront-page {background:#f4f7fb;color:#102943}
 .product-card .product-price {margin-top:auto;font-size:21px;color:#0b365b}
 .product-card .product-card-action {font-size:14px;border-radius:9px;background:#e6f4fc;color:#0b507c;letter-spacing:0;text-transform:none;min-height:40px}
 .product-card:hover .product-card-action {background:#123c62;color:white}
-[dir=rtl] .nt-feature :is(h1,p),[dir=rtl] .catalog-heading h2 {letter-spacing:0;line-height:1.45}
+[dir=rtl] .nt-feature :is(h1,h2,p),[dir=rtl] .catalog-heading h2 {letter-spacing:0;line-height:1.45}
 @media(max-width:900px){
 .storefront-page .store-product-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .nt-feature>div {width:60%}
@@ -5031,7 +5031,7 @@ body.storefront-page {background:#f4f7fb;color:#102943}
 @media(max-width:640px){
 .nt-feature {border-radius:16px}
 .nt-feature>div {width:100%;padding:22px 18px}
-.nt-feature h1 {font-size:28px;width:68%}
+.nt-feature :is(h1,h2) {font-size:28px;width:68%}
 .nt-feature p:not(:first-child) {display:none}
 .nt-feature img {width:72%;height:78%;object-position:85% center}
 .nt-feature:before {background:linear-gradient(0deg,#102e50 20%,transparent 47%),linear-gradient(90deg,#102e50 23%,#102e50ea 47%,transparent 92%)}
@@ -5069,3 +5069,25 @@ body :is(a,button,input,select,summary,textarea):focus-visible {outline:3px soli
 .nt-rack svg {width:36px;height:36px;stroke:#156895;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
 [dir=rtl] .nt-feature p:first-child {text-align:right;direction:rtl}
 @media(max-width:760px){body .whatsapp-float {position:static;margin:12px 16px}}
+
+.nt-carousel {position:relative;touch-action:pan-y;isolation:isolate}
+.nt-carousel .nt-feature {min-height:clamp(355px,30vw,410px)}
+.nt-carousel .nt-feature>div {padding-block:28px 58px}
+.nt-feature :is(h1,h2) {color:white;text-align:start}
+.nt-feature p {margin-inline:0;text-align:start}
+.nt-controls {position:absolute;bottom:8px;inset-inline-start:clamp(28px,3.4vw,50px);display:flex;align-items:center;gap:3px;background:#09243ed9;border-radius:24px;padding-inline:8px}
+.nt-controls button {background:none;color:white;border:0;cursor:pointer;padding:0 5px;height:36px;font:600 12px inherit;font-size:12px}
+.nt-controls [data-hero-dot] {width:32px}
+.nt-controls [data-hero-dot]:after {content:"";display:block;background:#94abc1;height:4px;border-radius:6px}
+.nt-controls [aria-pressed=true][data-hero-dot]:after {background:#76e2ff}
+@media(prefers-reduced-motion:no-preference){.nt-feature img {animation:nt-arrive .45s ease-out} @keyframes nt-arrive{from{opacity:.4;scale:1.035}}}
+@media(max-width:640px){
+.nt-carousel .nt-feature {min-height:300px}
+.nt-carousel .nt-feature>div {padding:20px 14px 54px}
+.nt-feature :is(h1,h2) {font-size:clamp(21px,6vw,28px);max-width:66%}
+.nt-carousel .nt-feature p:not(:first-child) {display:block;font-size:13px;max-width:65%;text-shadow:0 1px 4px #09243e}
+.nt-feature img {height:68%;width:63%}
+.nt-feature:before {background:linear-gradient(0deg,#102e50 32%,transparent 59%),linear-gradient(90deg,#102e50 32%,#102e50ed 54%,transparent 83%)}
+.nt-actions {margin-top:16px}
+.nt-controls {inset-inline-start:14px}
+}
