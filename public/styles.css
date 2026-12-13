@@ -5064,3 +5064,8 @@ body :is(a,button,input,select,summary,textarea):focus-visible {outline:3px soli
 .catalog-category-links a[aria-current=page] {background:#10375a;color:white}
 @media(min-width:850px){.storefront-main .policy-layout {display:grid;grid-template-columns:1fr 1fr;gap:20px}}
 @media(max-width:700px){.table-scroll,.admin-table-scroll {max-width:100%;overflow-x:auto}.checkout-fields input,.auth-page input {font-size:16px}.cart-summary .btn {min-height:44px}}
+
+.nt-rack a {align-self:stretch}
+.nt-rack svg {width:36px;height:36px;stroke:#156895;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+[dir=rtl] .nt-feature p:first-child {text-align:right;direction:rtl}
+@media(max-width:760px){body .whatsapp-float {position:static;margin:12px 16px}}

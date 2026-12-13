@@ -43,12 +43,12 @@
   function page(value) {
     const label = heading(value);
     if (value === "laptop") return {
-      heading: "Laptop Store Egypt",
+      heading: "Laptops",
       title: "Nour Tech Laptop Store Egypt | Shop Laptops",
       description: "Shop laptops in Egypt from Nour Tech for gaming, work, and study. Compare brands, EGP prices, and detailed specifications.",
     };
     if (value === "gpu") return {
-      heading: "Buy Graphics Cards in Egypt",
+      heading: "Graphics Cards",
       title: "Nour Tech Egypt | Buy GPUs & Graphics Cards",
       description: "Buy graphics cards in Egypt from Nour Tech. Compare GPU brands, EGP prices, and detailed specifications.",
     };

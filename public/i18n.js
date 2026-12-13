@@ -43,7 +43,7 @@
     "Home": "الرئيسية",
     "Components": "قطع كمبيوتر",
     "Shop components": "اتفرج على قطع الكمبيوتر",
-    "Laptops and components in Egypt": "لابات وقطع كمبيوتر في مصر",
+    "Laptops & Components": "لابات وقطع كمبيوتر",
     "Compare brands, specifications, and prices in EGP.": "قارن الماركات والمواصفات والأسعار بالجنيه المصري.",
     "Laptops": "لابات",
     "GPUs": "كروت شاشة",
