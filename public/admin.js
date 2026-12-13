@@ -10,6 +10,7 @@ const state = {
 };
 let bootstrapped = false;
 let editingProductId = null;
+let originalListing = null;
 const adminViews = { analytics: "Analytics", catalog: "Inventory", brands: "Brands", orders: "Orders", users: "Users" };
 
 function productEditor() {
@@ -124,7 +125,7 @@ function showStatus(containerId, message, type = "success") {
 function parseImageList(value) {
   if (!value) return [];
   return value
-    .split(/[\n,]+/)
+    .split(/\r?\n|,\s*(?=https?:\/\/|\/)/i)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -222,6 +223,8 @@ function toggleCategoryFields(categoryValue) {
 }
 
 function resetProductForm() {
+  originalListing = null;
+  document.getElementById("draft-review").hidden = true;
   const form = document.getElementById("product-form");
   if (!form) return;
   form.reset();
@@ -293,6 +296,7 @@ function startEditingProduct(productId) {
   if (submitButton) submitButton.textContent = "Save changes";
   document.getElementById("product-editor-title").textContent = "Edit listing";
   toggleCategoryFields(product.type || "");
+  originalListing = Object.fromEntries(new FormData(form));
   productEditor().showModal();
 }
 
@@ -556,6 +560,7 @@ function renderCatalog() {
       <td class="admin-price">${escapeHtml(price)}</td>
       <td class="admin-recorded-views"><span class="admin-view-label">Actual views · </span>${views}</td>
       <td><div class="admin-actions">
+        <details><summary>Listing ID</summary><code style="overflow-wrap:anywhere;user-select:all">${productId}</code></details>
         <button type="button" class="admin-button admin-edit" data-edit-product="${productId}">Edit</button>
         <button type="button" class="admin-button admin-danger" data-delete-product="${productId}">Remove</button>
       </div>
@@ -856,6 +861,7 @@ async function bootstrap() {
     renderOrders(orders);
     renderUsersList();
     document.getElementById("new-product").disabled = false;
+    window.enableCatalogAssistant?.();
     document.querySelector("#company-form button[type='submit']").disabled = false;
     showStatus("admin-status", "");
     updateStats();
@@ -968,7 +974,8 @@ async function handleProductSubmit(event) {
   if (!payload.manualSpecs && !editId) {
     delete payload.manualSpecs;
   }
-  const manualSpecsError = validateManualSpecsFormat(payload.manualSpecs || "");
+  const changed = key => !editId || !originalListing || formData.get(key) !== originalListing[key];
+  const manualSpecsError = changed("manualSpecs") && validateManualSpecsFormat(payload.manualSpecs || "");
   if (manualSpecsError) {
     showStatus("product-status", manualSpecsError, "error");
     return;
@@ -980,6 +987,15 @@ async function handleProductSubmit(event) {
     delete payload.ram;
     delete payload.storage;
     delete payload.display;
+  }
+  if (editId && originalListing) {
+    for (const key of Object.keys(payload)) {
+      if (key === "category" || !changed(key)) delete payload[key];
+    }
+    if (!Object.keys(payload).length) {
+      showStatus("product-status","No changes to save.");
+      return;
+    }
   }
   setEditorBusy(true);
   try {
@@ -997,6 +1013,7 @@ async function handleProductSubmit(event) {
     } else {
       state.products[index] = { ...state.products[index], ...product };
     }
+    if(!document.getElementById("draft-review").hidden) document.getElementById("listing-json").value="";
     productEditor().close();
     renderCatalog();
     updateStats();

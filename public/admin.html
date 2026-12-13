@@ -20,7 +20,8 @@
     <script src="/reviews.js?v=ratings9" defer></script>
     <link rel="stylesheet" href="/analytics.css?v=1" />
     <script src="/analytics.js?v=1" defer></script>
-    <script src="/admin.js?v=stats1" defer></script>
+    <script src="/catalog-assistant.js?v=1" defer></script>
+    <script src="/admin.js?v=drafts1" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -69,6 +70,16 @@
             <div><dt>Brands</dt><dd id="stat-admin-brands">—</dd></div>
             <div><dt>Open orders</dt><dd id="stat-admin-orders">—</dd></div>
           </dl>
+          <details id="catalog-assistant" class="admin-surface" style="padding:14px 18px;margin-bottom:16px" hidden>
+            <summary style="cursor:pointer;font-weight:650">Prepare a listing with ChatGPT</summary>
+            <p class="admin-muted">Ask ChatGPT to search inventory and prepare a listing in this tab. You can also paste one JSON draft below. Review the editor before publishing.</p>
+            <label>Listing JSON
+              <textarea rows="4" id="listing-json" spellcheck="false" placeholder='{"title":"Example SSD 1TB","brand":"Crucial","category":"storage","price":3500,"manualSpecs":"Capacity: 1 TB"}'></textarea>
+            </label>
+            <p class="admin-muted">For edits include the listing ID and only the fields to change, e.g. {"id":"…","price":3500}. Photos and manual specs replace the entire field. Use HTTPS image URLs in an images array.</p>
+            <button type="button" class="admin-button admin-primary" id="prepare-listing">Review draft</button>
+            <span role="alert" id="draft-error"></span>
+          </details>
           <section class="admin-surface" aria-labelledby="published-title">
             <div class="admin-surface-heading">
               <h2 id="published-title">Published products</h2>
@@ -151,6 +162,7 @@
           <button type="button" class="admin-button admin-close" data-close-editor aria-label="Close listing editor">×</button>
         </div>
         <div class="admin-drawer-body">
+          <div id="draft-review" role="status" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#edf5ff;color:#123d64;border-radius:9px;margin-bottom:12px"></div>
           <input type="hidden" name="id" id="product-id" />
           <fieldset class="admin-form-section">
             <legend>Listing details</legend>
