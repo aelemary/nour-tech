@@ -177,7 +177,7 @@ async function serveCategoryPage(res, searchParams) {
   const { heading, title, description } = catalog.page(category);
   const canonical = `${SITE_URL}${catalog.url(category)}`;
   const facets = seo.readCatalogFacets(searchParams);
-  const hasFacet = Boolean(facets.search || facets.brands.length || facets.minPrice !== null || facets.maxPrice !== null);
+  const hasFacet = Boolean(facets.search || facets.brands.length || facets.specs.length || facets.minPrice !== null || facets.maxPrice !== null);
   const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
   const filtered = seo.filterCatalog(products, searchParams);
   const stockedTypes = new Set(products.map((product) => product.type));
@@ -1062,6 +1062,7 @@ function productCardData(product) {
     shortName: product.shortName,
     title: product.title,
     ...catalogCardText(product),
+    facets: catalog.specFacets(product),
     views: calculatePublicViews(product.id, product.actualViews),
     price: product.price,
     currency: product.currency,
