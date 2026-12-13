@@ -323,8 +323,8 @@ function findSpecValue(entries, keys) {
   const exact = entries.find((entry) => normalizedKeys.includes(normalizeSpecLabel(entry.label)));
   if (exact) return exact.value;
   const partial = entries.find((entry) => {
-    const label = normalizeSpecLabel(entry.label);
-    return normalizedKeys.some((key) => label.includes(key) || key.includes(label));
+    const label = normalizeSpecLabel(String(entry.label).split(" / ").pop());
+    return normalizedKeys.includes(label);
   });
   return partial?.value || "";
 }
@@ -348,6 +348,15 @@ function buildCuratedSpecs(product, warrantyLabel) {
     usedValues.add(normalizedValue);
   };
 
+  // Prefer the saved configuration over fuzzy matches from related fields.
+  if (type === "laptop" || type === "desktop") {
+    addSpec("Model", product.shortName);
+    addSpec("Processor", product.cpu);
+    addSpec("Graphics", product.gpu);
+    addSpec("Memory", product.ram);
+    addSpec("Storage", product.storage);
+    addSpec("Display", product.display);
+  }
   fields.forEach((field) => addSpec(field.label, findSpecValue(entries, field.keys)));
   (product.componentSpecs || []).forEach(([label, value]) => addSpec(label, value));
 
@@ -357,9 +366,13 @@ function buildCuratedSpecs(product, warrantyLabel) {
   addSpec("Storage", product.storage);
   addSpec("Display", product.display);
   addSpec("Model", product.shortName);
+  // Manual specs are curated product data, not optional Icecat metadata.
+  for (const [label, value] of Object.entries(product.specsRaw?.manual || {})) {
+    if (typeof value === "string" || typeof value === "number") addSpec(humanizeSpecKey(label), String(value));
+  }
   addSpec("Warranty", warrantyLabel);
 
-  return specs.slice(0, 18);
+  return specs;
 }
 
 function buildAdvancedSpecs(product) {
