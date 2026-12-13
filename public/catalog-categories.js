@@ -79,6 +79,16 @@
     capacity: "Capacity", connection: "Connection", location: "Drive type", vram: "Video memory",
   });
 
+  // Prefer an explicit total; multiply only a leading module/drive configuration.
+  function totalCapacity(value, memoryOnly = false) {
+    const input = String(value || "").replace(/[\u200e\u200f]/g, "").trim();
+    const pattern = memoryOnly ? /^\s*(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*G(?:B)?\b/i : /^\s*(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*([TG])(?:B)?\b/i;
+    const modules = input.match(pattern);
+    if (modules) return String(Number(modules[1]) * Number(modules[2])) + (memoryOnly ? "GB" : modules[3].toUpperCase() + "B");
+    const size = input.match(memoryOnly ? /\b(\d+(?:\.\d+)?)\s*(G)(?:B)?\b/i : /\b(\d+(?:\.\d+)?)\s*([TG])(?:B)?\b/i);
+    return size ? size[1] + size[2].toUpperCase() + "B" : "";
+  }
+
   function specFacets(product) {
     const m = product.specsRaw?.manual || {};
     const raw = product.specsRaw || {};
@@ -91,7 +101,7 @@
     if (product.type === "laptop") {
       fields.cpu = match(text(product.cpu || product.title).replace(/[™®]/g, ""), /\b(?:Core\s+(?:Ultra\s+)?i?[3579][ -]*\d{3,5}[A-Z]*|Ryzen\s+(?:AI\s+)?[3579][ -]+\d{3,4}[A-Z]*|[ir][3579][ -]+\d{3,5}[A-Z]*)\b/i);
       fields.graphics = gpuModel || (/\b(?:integrated|UHD|Iris|Intel Graphics)\b/i.test(gpu) ? "Integrated" : "");
-      fields.memory = cap(product.ram || m.Memory);
+      fields.memory = totalCapacity(product.ram || raw.ram || m.Memory, true);
     } else if (product.type === "monitor") {
       fields.size = match(m["Screen Size"] || product.display, /\d+(?:\.\d+)?/) || "";
       if (fields.size) fields.size += '"';
@@ -127,7 +137,7 @@
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
   }
 
-  const categories = { paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  const categories = { paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, totalCapacity, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();
