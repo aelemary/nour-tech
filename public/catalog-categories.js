@@ -62,12 +62,11 @@
     const text = (value) => String(value || "");
     const match = (value, regex) => text(value).match(regex)?.[0] || "";
     const cap = (value) => match(value, /\b\d+(?:\.\d+)?\s*(?:TB|GB)\b/i).replace(/\s+/g, "").toUpperCase();
-    const all = [product.title, product.gpu, product.cpu, product.storage, product.display, product.cardSpecs].filter(Boolean).join(" ");
     const gpu = text(product.gpu || m.GPU || product.title).replace(/[™®]/g, "");
-    const gpuModel = match(gpu, /\b(?:RTX|GTX|RX|Arc)\s*[A-Z]?\d{3,4}(?:\s*(?:Ti|SUPER|XT|XTX))?\b/i);
+    const gpuModel = match(gpu, /\b(?:RTX|GTX|RX|Arc)\s*[A-Z]?\d{3,4}(?:\s*(?:Ti|SUPER|XT|XTX))?\b/i).toUpperCase().replace(/^(RTX|GTX|RX)(?=\d)/, "$1 ").replace(/(?<=\d)(TI|SUPER|XT|XTX)$/, " $1");
     const fields = {};
     if (product.type === "laptop") {
-      fields.cpu = match(text(product.cpu || product.title).replace(/[™®]/g, ""), /\b(?:Core\s+(?:Ultra\s+)?[i]?[3579][ -]*\d{3,5}[A-Z]*|Ryzen\s+(?:AI\s+)?[3579][ -]+\d{3,4}[A-Z]*)\b/i);
+      fields.cpu = match(text(product.cpu || product.title).replace(/[™®]/g, ""), /\b(?:Core\s+(?:Ultra\s+)?i?[3579][ -]*\d{3,5}[A-Z]*|Ryzen\s+(?:AI\s+)?[3579][ -]+\d{3,4}[A-Z]*|[ir][3579][ -]+\d{3,5}[A-Z]*)\b/i);
       fields.graphics = gpuModel || (/\b(?:integrated|UHD|Iris|Intel Graphics)\b/i.test(gpu) ? "Integrated" : "");
       fields.memory = cap(product.ram || m.Memory);
     } else if (product.type === "monitor") {
