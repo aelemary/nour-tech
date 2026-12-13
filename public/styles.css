@@ -4993,7 +4993,7 @@ body.storefront-page {background:#f4f7fb;color:#102943}
 .store-header .store-nav a {text-transform:none;letter-spacing:0;font-weight:650}
 .nt-feature {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;border-radius:22px;background:#102e50;color:white}
 .nt-feature img {position:absolute;inset-block:0;inset-inline-end:0;width:66%;height:100%;object-fit:cover;object-position:right center;z-index:-2}
-.nt-feature:before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a2039 0%,#12385f 34%,rgba(18,56,95,.92) 40%,transparent 68%);z-index:-1}
+.nt-feature:before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a2039 0%,#12385f 34%,rgba(18,56,95,.92) 40%,transparent 57%);z-index:-1}
 [dir=rtl] .nt-feature:before {transform:scaleX(-1)}
 .nt-feature>div {padding:clamp(28px,3.4vw,50px);width:51%}
 .nt-feature :is(h1,h2) {font-family:inherit;font-size:clamp(34px,3.7vw,54px);font-weight:750;line-height:1.06;letter-spacing:-.045em;text-wrap:balance;margin:12px 0;color:white}
@@ -5026,7 +5026,7 @@ body.storefront-page {background:#f4f7fb;color:#102943}
 @media(max-width:900px){
 .storefront-page .store-product-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .nt-feature>div {width:60%}
-.nt-feature:before {background:linear-gradient(90deg,#09243e 25%,#102e50ee 49%,transparent 83%)}
+.nt-feature:before {background:linear-gradient(90deg,#09243e 25%,#102e50ee 45%,transparent 63%)}
 }
 @media(max-width:640px){
 .nt-feature {border-radius:16px}
@@ -5086,8 +5086,17 @@ body :is(a,button,input,select,summary,textarea):focus-visible {outline:3px soli
 .nt-carousel .nt-feature>div {padding:20px 14px 54px}
 .nt-feature :is(h1,h2) {font-size:clamp(21px,6vw,28px);max-width:66%}
 .nt-carousel .nt-feature p:not(:first-child) {display:block;font-size:13px;max-width:65%;text-shadow:0 1px 4px #09243e}
-.nt-feature img {height:68%;width:63%}
-.nt-feature:before {background:linear-gradient(0deg,#102e50 32%,transparent 59%),linear-gradient(90deg,#102e50 32%,#102e50ed 54%,transparent 83%)}
+.nt-feature img {height:62%;width:63%;object-position:96% center}
+.nt-feature:before {background:linear-gradient(0deg,#102e50 38%,transparent 52%),linear-gradient(90deg,#102e50 32%,#102e50ed 54%,transparent 62%)}
 .nt-actions {margin-top:16px}
 .nt-controls {inset-inline-start:14px}
+}
+
+/* The product sits on the right of the source photo. Crop its empty side in RTL without reversing the lettering. */
+[dir=rtl] .nt-carousel .nt-feature img {width:54%;object-position:right center}
+[dir=rtl] .nt-carousel .nt-feature:before {background:linear-gradient(90deg,#0a2039,#102e50 46%,transparent 58%)}
+@media(max-width:640px){
+  [dir=rtl] .nt-carousel .nt-feature img {width:62%;object-position:100% center}
+  [dir=rtl] .nt-carousel .nt-feature:before {background:linear-gradient(0deg,#102e50 38%,transparent 52%),linear-gradient(90deg,#102e50 38%,transparent 58%)}
+  .nt-carousel .nt-feature p:not(:first-child) {max-width:58%}
 }
