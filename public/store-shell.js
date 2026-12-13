@@ -1,7 +1,7 @@
 (function () {
   const announcementMarkup = `
     <div class="store-announcement">
-      <span class="store-announcement-message">Your trusted destination for laptops and graphics cards</span>
+      <span class="store-announcement-message">Your trusted destination for laptops and components</span>
       <nav class="announcement-socials" aria-label="Nour Tech social media">
         <a href="https://www.facebook.com/share/1BJq8qdpZs/" aria-label="Follow Nour Tech on Facebook" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.3-1.5 1.6-1.5h1.7V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.3H9.7V14h2.7v8h1.1z"/></svg>
@@ -36,7 +36,7 @@
       </div>
     </div>
     <nav id="site-nav" class="store-nav">
-      <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=gpu">Graphics Cards</a><a href="/category.html">All products</a><a href="/contact.html">Contact</a>
+      <a href="/">Home</a><a href="/category.html?type=laptop">Laptops</a><a href="/category.html?type=components">Components</a><a href="/category.html">All products</a><a href="/contact.html">Contact</a>
       <a href="/admin.html" data-requires-role="admin">Admin</a>
       <span id="nav-user" class="nav-user" hidden></span>
       <details class="nav-account-menu">
@@ -58,7 +58,7 @@
     <div class="footer-main">
       <div class="footer-brand">
         <a href="/" class="footer-logo-link" aria-label="Nour Tech home"><img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="footer-logo" loading="lazy" decoding="async" /></a>
-        <p>Performance laptops and graphics cards, backed by clear advice and dependable local support.</p>
+        <p>Performance laptops and components, backed by clear advice and dependable local support.</p>
         <div class="footer-socials" aria-label="Nour Tech social media">
           <a class="footer-social" href="https://www.facebook.com/share/1BJq8qdpZs/" aria-label="Follow Nour Tech on Facebook" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.3-1.5 1.6-1.5h1.7V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.1v2.3H9.7V14h2.7v8h1.1z"/></svg></a>
           <a class="footer-social" href="https://www.instagram.com/nour_tech.1/" aria-label="Follow Nour Tech on Instagram" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" class="footer-social-dot"/></svg></a>
@@ -67,7 +67,7 @@
       <div class="footer-links">
         <strong>Shop</strong>
         <a href="/category.html?type=laptop">Laptops</a>
-        <a href="/category.html?type=gpu">Graphics Cards</a>
+        <a href="/category.html?type=components">Components</a>
         <a href="/cart.html">Cart</a>
         <a href="/checkout.html">Checkout</a>
       </div>

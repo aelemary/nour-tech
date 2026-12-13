@@ -173,7 +173,7 @@ async function serveProductPage(res, productId) {
 }
 
 async function serveCategoryPage(res, searchParams) {
-  const category = catalog.type(searchParams.get("type"));
+  const category = catalog.category(searchParams.get("type"));
   const { heading, title, description } = catalog.page(category);
   const canonical = `${SITE_URL}${catalog.url(category)}`;
   const facets = seo.readCatalogFacets(searchParams);
@@ -181,7 +181,8 @@ async function serveCategoryPage(res, searchParams) {
   const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
   const filtered = seo.filterCatalog(products, searchParams);
   const stockedTypes = new Set(products.map((product) => product.type));
-  const links = ["", ...Object.keys(catalog.labels).filter((type) => stockedTypes.has(type) || type === category)]
+  if (products.some(p => catalog.matchesCategory(p.type, "components"))) stockedTypes.add("components");
+  const links = ["", "components", ...Object.keys(catalog.labels).filter((type) => stockedTypes.has(type) || type === category)]
     .map((type) => `<a href="${catalog.url(type)}"${type === category ? ' aria-current="page"' : ""}>${seo.escapeHtml(catalog.heading(type))}</a>`).join("");
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8"))
     .replace('<h1 id="category-title">Catalog Search</h1>', `<h1 id="category-title">${seo.escapeHtml(heading)}</h1>`)

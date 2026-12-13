@@ -19,12 +19,24 @@
     return Object.hasOwn(labels, key) ? key : "";
   }
 
-  function url(value) {
+  const components = new Set(["gpu", "hdd", "storage", "ram", "cpu", "motherboard", "power"]);
+
+  function category(value) {
+    return value === "components" ? value : type(value);
+  }
+
+  function matchesCategory(value, group) {
     const key = type(value);
+    return group === "components" ? components.has(key) : !group || key === group;
+  }
+
+  function url(value) {
+    const key = category(value);
     return key ? `/category.html?type=${key}` : "/category.html";
   }
 
   function heading(value) {
+    if (value === "components") return "Components";
     return labels[type(value)] || "All products";
   }
 
@@ -42,7 +54,7 @@
     };
     return {
       heading: label,
-      title: value ? `${label} in Egypt | Nour Tech` : "Laptops, Graphics Cards & PC Parts | Nour Tech Egypt",
+      title: value ? `${label} in Egypt | Nour Tech` : "Laptops & Components | Nour Tech Egypt",
       description: value
         ? `Shop ${label.toLowerCase()} at Nour Tech Egypt. Compare brands, specifications, and prices in EGP.`
         : "Browse laptops, graphics cards, storage, RAM, and PC parts at Nour Tech Egypt. Compare brands and prices in EGP.",
@@ -104,7 +116,7 @@
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
   }
 
-  const categories = { labels, type, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  const categories = { labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();

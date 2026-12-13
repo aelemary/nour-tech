@@ -118,7 +118,7 @@ test('Arabic storefront menu highlights the category and groups the account link
     await expect(toggle).toHaveText('إغلاق');
   }
   const nav = page.locator('#site-nav');
-  const category = nav.getByRole('link', { name: 'لابتوبات', exact: true });
+  const category = nav.getByRole('link', { name: 'لابات', exact: true });
   await expect(category).toHaveAttribute('aria-current', 'page');
   await expect(category).toHaveCSS('text-align', 'start');
   const account = nav.locator('.nav-account-menu');

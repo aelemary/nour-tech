@@ -25,7 +25,7 @@ function updateCategorySeo(filters) {
   const { title, description } = catalog.page(category);
   const canonicalUrl = new URL(catalog.url(category), "https://nourtecheg.com");
   const hasFacet = Boolean(filters.search || filters.brands.length || filters.specs.length || filters.minPrice || filters.maxPrice);
-  const emptyCategory = category && !state.products.some((product) => product.type === category);
+  const emptyCategory = category && !state.products.some((product) => catalog.matchesCategory(product.type, category));
   document.title = title;
   setMetaContent('meta[name="description"]', description);
   setMetaContent('meta[property="og:title"]', document.title);
@@ -135,7 +135,7 @@ function readFilters() {
     return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? value : "";
   };
   return {
-    category: catalog.type(type),
+    category: catalog.category(type),
     search: String(params.get("search") || "").trim(),
     brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
     specs: params.getAll("spec"),
@@ -159,7 +159,7 @@ function filterProducts(products, filters) {
   const search = (filters.search || "").toLowerCase();
   return products.filter((product) => {
     const type = String(product.type || "").toLowerCase();
-    if (filters.category && type !== filters.category) return false;
+    if (!catalog.matchesCategory(type, filters.category)) return false;
     if (search && !productText(product).includes(search)) return false;
     if (filters.brands.length && !filters.brands.includes(productBrand(product))) return false;
     if (!matchesPriceRange(product, filters.minPrice, filters.maxPrice)) return false;
@@ -180,7 +180,7 @@ function formatPrice(price, currency = "EGP") {
 
 function categoryPriceBounds(filters) {
   const prices = state.products
-    .filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category)
+    .filter((product) => catalog.matchesCategory(product.type, filters.category))
     .map((product) => Number(product.price))
     .filter(Number.isFinite);
   const lowest = prices.length ? Math.floor(Math.min(...prices) / 5000) * 5000 : 0;
@@ -339,8 +339,8 @@ function setupFilters() {
     updateFilterUrl({ minPrice: "", maxPrice: "", price: "", cpu: "", laptopGpu: "", ram: "", gpuFamily: "", vram: "" });
     const filters = readFilters();
     updateCategorySeo(filters);
-    populateBrandFilters(state.products.filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category), filters);
-    populateSpecFilters(state.products.filter(product => product.type === filters.category), filters);
+    populateBrandFilters(state.products.filter((product) => catalog.matchesCategory(product.type, filters.category)), filters);
+    populateSpecFilters(state.products.filter(product => catalog.matchesCategory(product.type, filters.category)), filters);
     syncFilterControls(filters);
     renderProducts();
   });
@@ -441,10 +441,10 @@ async function init() {
     applyInitialParams();
     const filters = readFilters();
     populateBrandFilters(
-      state.products.filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category),
+      state.products.filter((product) => catalog.matchesCategory(product.type, filters.category)),
       filters
     );
-    populateSpecFilters(state.products.filter(product => product.type === filters.category), filters);
+    populateSpecFilters(state.products.filter(product => catalog.matchesCategory(product.type, filters.category)), filters);
     syncFilterControls(filters);
     setupFilters();
     renderProducts();
