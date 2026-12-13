@@ -55,6 +55,8 @@ function updateProductSeo(product) {
   canonical.href = canonicalUrl.href;
 
   let structuredData = document.getElementById("product-structured-data");
+  // The server graph already includes the offer, reviews and breadcrumbs.
+  if (structuredData && document.getElementById("catalog-data")) return;
   const price = Number(product.price);
   if (!Number.isFinite(price) || price <= 0) {
     structuredData?.remove();

@@ -4,18 +4,20 @@
  const api='/api/reviews/';
  const send=(method,body)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  window.ntReviews=async p=>{
-   const section=el('section');section.id='nt-reviews';section.className='panel';
+   const existing=document.getElementById('nt-reviews');
+   const section=existing||el('section');section.id='nt-reviews';section.className='panel';
    const list=el('div'),status=el('p');status.role='status';
    const form=el('form');
-   form.innerHTML='<label><span>Rating</span><select required name="rating"><option value="">—</option>'+[5,4,3,2,1].map(n=>'<option value="'+n+'">'+n+' / 5 ★</option>').join('')+'</select></label><label><span>Tell us about this product</span><textarea name="comment" required minlength="3" maxlength="1000" rows="3"></textarea></label><button class="btn btn-primary">Submit review</button>';
-   section.append(el('h2','Customer reviews'),list,form,status);
+   form.innerHTML='<label><span>Public name (optional, shown with your review)</span><input name="publicName" maxlength="99" autocomplete="off" pattern="[^@&lt;&gt;]*"></label><label><span>Rating</span><select required name="rating"><option value="">—</option>'+[5,4,3,2,1].map(n=>'<option value="'+n+'">'+n+' / 5 ★</option>').join('')+'</select></label><label><span>Tell us about this product</span><textarea name="comment" required minlength="3" maxlength="1000" rows="3"></textarea></label><button class="btn btn-primary">Submit review</button>';
+   if(!existing)section.append(el('h2','Customer reviews'),list);
+   section.append(form,status);
    document.querySelector('.store-detail-page').append(section);
    const url=api+encodeURIComponent(p.id);
    form.onsubmit=async e=>{
      e.preventDefault();
      const button=form.querySelector('button');button.disabled=true;
      try{
-       const response=await fetch(url,send('POST',{rating:Number(form.elements.rating.value),comment:form.elements.comment.value}));
+       const response=await fetch(url,send('POST',{publicName:form.elements.publicName.value,rating:Number(form.elements.rating.value),comment:form.elements.comment.value}));
        if(response.status===401){const a=el('a','Sign in to review');a.href='/login.html';status.replaceChildren(a);return}
        if(response.status===409){status.textContent='You already reviewed this product.';return}
        if(!response.ok)throw Error();
@@ -23,6 +25,12 @@
      }catch{status.textContent='Could not submit review. Please try again.'}
      finally{button.disabled=false}
    };
+   if(existing){
+     const jump=document.querySelector('a[href="#nt-reviews"]');
+     const score=existing.querySelector('strong');
+     if(score)jump?.prepend(score.cloneNode(true),' ');
+     return;
+   }
    try{
      const response=await fetch(url);if(!response.ok)throw Error();
      const rows=await response.json();
@@ -32,7 +40,7 @@
      const jump=document.querySelector('a[href="#nt-reviews"]');if(jump)jump.prepend(score.cloneNode(true),' ');
      rows.forEach(r=>{
        const item=el('article'),comment=el('p',r.comment);comment.dir='auto';comment.dataset.i18nIgnore='';
-       item.append(el('strong','★'.repeat(r.rating)+' · '+new Date(r.created_at).toLocaleDateString('en-GB')),comment);list.append(item)
+       item.append(el('strong','★'.repeat(r.rating)+' · '+new Date(r.created_at).toLocaleDateString('en-GB')+(r.public_name?' · '+r.public_name:'')),comment);list.append(item)
      });
    }catch{form.hidden=true;list.textContent='Reviews are temporarily unavailable.'}
  };
@@ -47,7 +55,7 @@
      for(const r of rows){
        const item=el('article'),a=el('a','View product ↗');a.href='/laptop.html?id='+encodeURIComponent(r.product_id);a.target='_blank';a.rel='noopener';
        const comment=el('p',r.comment);comment.dir='auto';comment.dataset.i18nIgnore='';
-       item.append(a,el('strong',' · '+r.rating+'/5'),comment);
+       item.append(a,el('strong',' · '+r.rating+'/5'+(r.public_name?' · '+r.public_name:'')),comment);
        for(const status of ['approved','rejected']){
          const b=el('button',status==='approved'?'Approve':'Reject');b.className='admin-button';b.type='button';
          b.onclick=async()=>{

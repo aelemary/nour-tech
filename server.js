@@ -138,6 +138,19 @@ async function serveSitemap(res) {
   sendText(res, 200, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</urlset>`, "application/xml; charset=utf-8");
 }
 
+async function approvedReviews(productId) {
+  const rows = [];
+  const limit = 100;
+  for (;;) {
+    const page = await sb("nt_preview_reviews", { params: {
+      select: "rating,comment,created_at,public_name", product_id: "eq." + productId,
+      status: "eq.approved", order: "created_at.desc,id.desc", offset: rows.length, limit,
+    } });
+    rows.push(...page);
+    if (page.length < limit) return rows;
+  }
+}
+
 async function serveProductPage(res, productId) {
   const id = String(productId || "").trim();
   if (!PRODUCT_ID_PATTERN.test(id)) {
@@ -153,6 +166,8 @@ async function serveProductPage(res, productId) {
   product.views = calculatePublicViews(product.id, actualViews);
   product.componentSpecs = componentSpecs(product);
 
+  // Keep product pages available during review storage outages.
+  const reviews = await approvedReviews(product.id).catch(() => null);
   const productName = truncateText(product.title || product.shortName, 105);
   const title = `${productName} | ${product.company?.name || "Nour Tech"} | Nour Tech Egypt`;
   const descriptionSource = String(product.description || "").trim().length >= 60
@@ -164,10 +179,11 @@ async function serveProductPage(res, productId) {
   const canonical = `${SITE_URL}/laptop.html?id=${encodeURIComponent(product.id)}`;
   const image = seo.productImageUrls(product)[0];
   const structuredData = { "@context": "https://schema.org", "@graph": [
-    seo.productSchema(product),
+    seo.productSchema(product, reviews || []),
     seo.breadcrumbs([["Home", `${SITE_URL}/`], [catalog.heading(product.type), `${SITE_URL}${catalog.url(product.type)}`], [product.title, canonical]]),
   ].filter(Boolean) };
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
+    .replace("<!-- approved-reviews -->", () => reviews ? seo.renderReviews(reviews) : "")
     .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
   sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }), product), "text/html; charset=utf-8");
 }
@@ -1680,24 +1696,27 @@ async function handleApi(req, res, pathname, searchParams) {
           return reply(403, {error:"Invalid origin"});
         if (method === "GET" && slug === "pending") {
           if (!requireAuth(req,res,session,{admin:true})) return;
-          const rows = await sb(table,{params:{select:"id,product_id,rating,comment,created_at",status:"eq.pending",order:"created_at.asc",limit:100}});
+          const rows = await sb(table,{params:{select:"id,product_id,rating,comment,created_at,public_name",status:"eq.pending",order:"created_at.asc",limit:100}});
           return reply(200,rows,noCache);
         }
         if (!uuid.test(slug)) return reply(400,{error:"Invalid ID"});
         if (method === "GET") {
-          const rows=await sb(table,{params:{select:"rating,comment,created_at",product_id:"eq."+slug,status:"eq.approved",order:"created_at.desc",limit:100}});
+          const rows = await approvedReviews(slug);
           return reply(200,rows,noCache);
         }
         if (method === "POST") {
           if (!requireAuth(req,res,session)) return;
           const body=await parseBody(req);
+          const public_name = typeof body?.publicName === "string" ? body.publicName.trim() || null : null;
+          if (public_name && (public_name.length > 99 || /[@<>\r\n]|https?:/i.test(public_name)))
+            return reply(400,{error:"Invalid public name"});
           const rating=body?.rating, comment=typeof body?.comment==="string"?body.comment.trim():"";
           if (!Number.isInteger(rating)||rating<1||rating>5||comment.length<3||comment.length>1000)
             return reply(400,{error:"Invalid review"});
           const products=await sb("products",{params:{select:"id",id:"eq."+slug}});
           if(!products.length)return reply(404,{error:"Unknown product"});
           const result=await sb(table,{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},
-            params:{on_conflict:"product_id,user_id",select:"id"},body:{product_id:slug,user_id:session.userId,rating,comment}});
+            params:{on_conflict:"product_id,user_id",select:"id"},body:{product_id:slug,user_id:session.userId,rating,comment,public_name}});
           return result?.length?reply(201,{pending:true}):reply(409,{error:"Already reviewed"});
         }
         if(method==="PATCH"){

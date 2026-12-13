@@ -1,0 +1,1 @@
+alter table public.nt_preview_reviews add column if not exists public_name text check (public_name is null or char_length(btrim(public_name)) between 1 and 99);

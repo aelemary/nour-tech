@@ -321,6 +321,7 @@
     "Give your PC the graphics power it deserves": "ادي جهازك قوة الجرافيكس اللي يستحقها",
     "Compare processors, memory, storage and displays.": "قارن المعالجات والرام والتخزين والشاشات.",
     "Explore GPUs for gaming, creation and demanding workloads.": "اتفرج على كروت شاشة للجيمينج والشغل الإبداعي والمهام التقيلة.",
+    "Public name (optional, shown with your review)": "اسمك (اختياري، هيظهر مع تقييمك)",
     "Customer reviews": "تقييمات العملاء",
     "Rating": "تقييمك",
     "Tell us about this product": "إيه رأيك في المنتج؟",
