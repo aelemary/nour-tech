@@ -7,7 +7,6 @@ const state = {
 let inventoryStatusEl = null;
 let statusTimer = null;
 const catalog = window.NourCatalog;
-const FEATURED_LAPTOP_ID = "baf031a7-c94d-477a-adef-90e7b3da603a";
 
 function escapeHtml(value = "") {
   return String(value)
@@ -129,19 +128,27 @@ function createProductCard(product) {
 }
 
 function setMerchandisingImages(products) {
-  const laptop =
-    products.find((product) => product.id === FEATURED_LAPTOP_ID) ||
-    products.find((product) => product.type === "laptop");
-  const gpu = products.find((product) => product.type === "gpu");
-  const mappings = [
-    ["category-laptop-image", laptop],
-    ["category-gpu-image", gpu],
-  ];
-  mappings.forEach(([id, product]) => {
-    const image = document.getElementById(id);
-    if (!image) return;
-    window.NourImages?.setTileImage(image, product?.images?.[0] || "/data/nourtechsmall.png");
-  });
+  const rack = document.querySelector(".nt-rack");
+  if (!rack) return;
+  const types = ["laptop", "gpu", "monitor", "storage", "hdd", "ram", "cpu", "motherboard", "power", "desktop", "printer", "accessory"];
+  for (const type of types) {
+    const items = products.filter(item => item.type === type);
+    if (!items.length) continue;
+    const link = document.createElement("a");
+    link.href = catalog.url(type);
+    const image = items.find(item => item.images?.[0])?.images[0];
+    if (image) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = window.NourImages?.tileThumbnailUrl(image) || image;
+      img.onerror = () => img.remove();
+      link.append(img);
+    }
+    const label = document.createElement("span");
+    label.textContent = catalog.heading(type);
+    link.append(label);
+    rack.append(link);
+  }
 }
 
 function setYear() {
@@ -186,26 +193,19 @@ function renderProducts(products) {
   const categoryOrder = Object.keys(catalog.labels).filter((type) => grouped[type]?.length);
   categoryOrder.forEach((type) => {
     const items = grouped[type] || [];
-    const laptop = type === "laptop";
-    const featured = laptop || type === "gpu";
     const section = document.createElement("section");
     section.className = `catalog-section store-product-section store-product-section-${type}`;
     section.innerHTML = `
       <div class="catalog-heading">
         <div>
-          ${featured ? `<span class="store-section-kicker">${laptop ? "Work, create and play anywhere" : "Desktop performance starts here"}</span>` : ""}
           <h2>${escapeHtml(catalog.heading(type))}</h2>
         </div>
         <a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a>
       </div>
-      ${featured ? `<div class="store-promo-band">
-        <strong>${laptop ? "Find your next everyday machine" : "Give your PC the graphics power it deserves"}</strong>
-        <span>${laptop ? "Compare processors, memory, storage and displays." : "Explore GPUs for gaming, creation and demanding workloads."}</span>
-      </div>` : ""}
       <div class="store-product-grid"></div>
     `;
     const grid = section.querySelector(".store-product-grid");
-    items.slice(0, 10).forEach((product) => grid.appendChild(createProductCard(product)));
+    items.slice(0, 4).forEach((product) => grid.appendChild(createProductCard(product)));
     fragment.appendChild(section);
   });
   results.appendChild(fragment);
