@@ -13,7 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Create Account | Nour Tech</title>
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="/styles.css?v=20261206-storefront" />
+    <link rel="stylesheet" href="/styles.css?v=showroom2" />
     <link rel="icon" type="image/png" sizes="96x96" href="/data/nour-tech-wordmark-favicon.png" />
   </head>
   <body class="auth-page">
@@ -45,19 +45,19 @@
         <form id="signup-form" class="order-form" autocomplete="on">
           <label>
             Full Name
-            <input type="text" name="fullName" placeholder="Your full name" />
+            <input type="text" name="fullName" autocomplete="name" placeholder="Your full name" />
           </label>
           <label>
             Username
-            <input type="text" name="username" placeholder="username" required />
+            <input type="text" name="username" autocomplete="username" autocapitalize="none" placeholder="username" required />
           </label>
           <label>
             Password
-            <input type="password" name="password" placeholder="At least 6 characters" minlength="6" required />
+            <input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
           </label>
           <button type="submit" class="btn btn-primary">Create Account</button>
         </form>
-        <div id="signup-status" class="order-status"></div>
+        <div id="signup-status" class="order-status" role="status"></div>
         <p style="margin-top: 1.5rem;">
           Already have an account?
           <a href="/login.html">Log in here</a>.
@@ -122,7 +122,7 @@
       <p class="footer-copy">Nour Tech &copy; <span id="year"></span>. Trusted hardware sourcing across MENA.</p>
     </footer>
 
-    <script src="/store-shell.js?v=20261208-catalog" defer></script>
+    <script src="/store-shell.js?v=showroom2" defer></script>
     <script src="/auth.js?v=20261206-storefront" defer></script>
     <script src="/cart-storage.js?v=20260921-discovery" defer></script>
     <script src="/signup.js" defer></script>
