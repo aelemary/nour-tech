@@ -76,6 +76,7 @@
       cart.push({ id: laptopId, quantity });
     }
     writeCart(cart);
+    window.ntStats?.cart(addition.id);
     return cart;
   }
 

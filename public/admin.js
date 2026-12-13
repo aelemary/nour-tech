@@ -10,7 +10,7 @@ const state = {
 };
 let bootstrapped = false;
 let editingProductId = null;
-const adminViews = { catalog: "Inventory", brands: "Brands", orders: "Orders", users: "Users" };
+const adminViews = { analytics: "Analytics", catalog: "Inventory", brands: "Brands", orders: "Orders", users: "Users" };
 
 function productEditor() {
   return document.getElementById("product-editor");
@@ -402,6 +402,7 @@ function showAdminView(view) {
     else button.removeAttribute("aria-current");
   });
   document.getElementById("admin-title").textContent = adminViews[view];
+  if(view==="analytics") window.loadStoreReport();
   document.getElementById("new-product").hidden = view !== "catalog";
 }
 

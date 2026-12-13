@@ -7,6 +7,7 @@ process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL = 'https://database.invalid';
 process.env.SUPABASE_SERVICE_KEY = 'test-only';
 process.env.SESSION_SECRET = 'test-only';
+const analyticsEvents=[];
 const realFetch = global.fetch;
 let rows = products;
 let failed = false;
@@ -21,6 +22,11 @@ global.fetch = async (url, options) => {
   if (!String(url).startsWith('https://database.invalid/')) throw new Error('Unexpected external request');
   const request = new URL(url);
   const params = request.searchParams;
+  if(request.pathname==='/rest/v1/rpc/nt_store_report')return Response.json(JSON.parse(options.body));
+  if(request.pathname==='/rest/v1/rpc/nt_store_record'){
+    analyticsEvents.push(JSON.parse(options.body));
+    return new Response(null,{status:204});
+  }
   if (request.pathname === '/rest/v1/nt_preview_reviews') return Response.json([]);
   if (request.pathname === '/rest/v1/rpc/record_product_view') {
     assert.equal(options.method, 'POST');
@@ -320,4 +326,26 @@ test('database outages return retryable 503s rather than indexable empty catalog
       assert.equal(response.headers.get('retry-after'), '60');
     }
   } finally { failed = false; }
+});
+
+test('analytics stays private and rejects fabricated checkout completions',async()=>{
+  const path='/api/analytics';
+  assert.equal((await get(path)).status,401);
+  const report=await get(path+'?days=7',{headers:adminHeaders()});
+  assert.equal(report.status,200);
+  assert.match(report.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await report.json(),{days:7});
+  const visitor='5c585688-88c2-41e6-b65a-4621fa84eaa7';
+  const send=(kind,fields={},headers={})=>get(path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({visitor,kind,...fields})});
+  assert.equal((await send('ordered')).status,400);
+  assert.equal((await send('visit',{},adminHeaders())).status,204);
+  assert.equal((await send('view',{product:products[0].id},{origin:'https://other.invalid'})).status,403);
+  await send('search',{term:'name@example.org',matches:0});
+  assert.equal(analyticsEvents.length,0);
+  assert.equal((await send('search',{term:' RTX   5070 ',matches:0})).status,204);
+  assert.equal(analyticsEvents[0].q,'rtx 5070');
+  assert.equal(analyticsEvents[0].n,0);
+  assert.match(analyticsEvents[0].v,/^[a-f0-9]{64}$/);
+  assert.equal((await send('view',{product:products[0].id})).status,204);
+  assert.equal(analyticsEvents[1].p,products[0].id);
 });

@@ -608,6 +608,7 @@ async function init() {
     const product = initial ? JSON.parse(initial.textContent) : await fetchJSON(`${API_BASE}/products/${encodeURIComponent(id)}`);
     updateProductSeo(product);
     renderProduct(product);
+    window.ntStats?.view(product.id);
     window.ntDetail?.(product);
     attachPurchaseActions(product);
     trackProductViews(product);

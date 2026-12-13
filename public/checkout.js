@@ -317,6 +317,7 @@ async function loadItems() {
       })
       .filter(Boolean);
     currentItems = merged;
+    if(merged.length) window.ntStats?.begin(merged);
     renderSummary(merged);
     updateCartCount();
     if (!merged.length && baseItems.length) {
@@ -351,6 +352,7 @@ async function handleSubmit(event) {
           productId: item.id,
           quantity: item.quantity,
         })),
+        analytics: window.ntStats?.order(),
         customerName: data.customerName,
         email: data.email,
         phone: data.phone,
@@ -359,6 +361,7 @@ async function handleSubmit(event) {
       }),
     });
 
+    window.ntStats?.finish();
     const submittedTotal = currentTotal;
     const submittedItems = currentItems.map((item) => ({ ...item }));
     if (mode === "cart") {

@@ -18,7 +18,9 @@
     <script src="/auth.js" defer></script>
     <script src="/product-images.js" defer></script>
     <script src="/reviews.js?v=ratings9" defer></script>
-    <script src="/admin.js?v=20261208-catalog" defer></script>
+    <link rel="stylesheet" href="/analytics.css?v=1" />
+    <script src="/analytics.js?v=1" defer></script>
+    <script src="/admin.js?v=stats1" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -32,6 +34,7 @@
         <button type="button" data-admin-view="brands">Brands</button>
         <button type="button" data-admin-view="orders">Orders</button>
         <button type="button" data-admin-view="users">Users</button>
+        <button type="button" data-admin-view="analytics">Analytics</button>
       </nav>
       <a class="admin-storefront-link" href="/">View storefront <span aria-hidden="true">↗</span></a>
     </aside>
@@ -52,6 +55,14 @@
         </div>
         <div id="admin-status" class="admin-feedback" role="status" aria-live="polite">Verifying admin session…</div>
 
+        <section data-admin-view-panel="analytics" id="nt-report" aria-labelledby="admin-title" hidden>
+          <div class="ins-tools">
+            <label>Period <select id="ins-days"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label>
+            <button class="admin-button" type="button" id="ins-refresh">Refresh</button>
+            <span role="status" id="ins-state"></span>
+          </div>
+          <div id="ins-output"></div>
+        </section>
         <section data-admin-view-panel="catalog" aria-labelledby="admin-title">
           <dl class="admin-metrics">
             <div><dt>Active listings</dt><dd id="stat-admin-products">—</dd></div>

@@ -593,7 +593,7 @@ async function parseBody(req, { maxBytes = 1e6 } = {}) {
   });
 }
 
-async function sb(pathname, { method = "GET", params = {}, headers = {}, body } = {}) {
+async function sb(pathname, { method = "GET", params = {}, headers = {}, body, timeout=15000 } = {}) {
   const url = new URL(`${SUPABASE_REST_URL}/${pathname}`);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
@@ -602,7 +602,7 @@ async function sb(pathname, { method = "GET", params = {}, headers = {}, body } 
   });
   const response = await fetch(url, {
     method,
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeout),
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
@@ -1247,6 +1247,11 @@ function requireAuth(req, res, session, { admin = false } = {}) {
   return true;
 }
 
+function analyticsVisitor(id) {
+  if(typeof id==="string" && PRODUCT_ID_PATTERN.test(id))
+    return crypto.createHash("sha256").update("nt-store:"+id.toLowerCase()).digest("hex");
+}
+
 async function handleApi(req, res, pathname, searchParams) {
   const method = req.method;
   const segments = pathname.split("/").filter(Boolean);
@@ -1273,6 +1278,43 @@ async function handleApi(req, res, pathname, searchParams) {
       return;
     }
     switch (resource) {
+      case "analytics": {
+        const headers={"Cache-Control":"private, no-store"};
+        const origin=req.headers.origin;
+        if ((req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"]!=="same-origin") ||
+            (origin && ![`https://${req.headers.host}`,`http://${req.headers.host}`].includes(origin)))
+          return reply(403,{error:"Same origin only"},headers);
+        if(method==="GET"){
+          if(!requireAuth(req,res,session,{admin:true})) return;
+          const days=Number(searchParams.get("days")||30);
+          if(![1,7,30,90].includes(days))return reply(400,{error:"Invalid period"},headers);
+          return reply(200,await sb("rpc/nt_store_report",{method:"POST",body:{days}}),headers);
+        }
+        if(method!=="POST")return reply(405,{error:"Unsupported method"},headers);
+        if(session?.role==="admin" || process.env.VERCEL_ENV==="preview" || /bot\b|crawler|spider|headless/i.test(req.headers["user-agent"]||""))
+          return reply(204,null,headers);
+        const data=await parseBody(req,{maxBytes:1024});
+        const v=analyticsVisitor(data?.visitor), k=data?.kind;
+        const invalid=()=>reply(400,{error:"Invalid event"},headers);
+        if(!v || !["visit","view","cart","whatsapp","checkout","search"].includes(k))return invalid();
+        const params={v,k};
+        if(k==="view"||k==="cart"||(k==="whatsapp"&&data.product)){
+          if(typeof data.product!=="string"||!PRODUCT_ID_PATTERN.test(data.product))return invalid();
+          params.p=data.product;
+        }
+        if(k==="checkout"){
+          if(typeof data.attempt!=="string"||!PRODUCT_ID_PATTERN.test(data.attempt))return invalid();
+          params.a=data.attempt;
+        }
+        if(k==="search"){
+          if(typeof data.term!=="string"||!Number.isInteger(data.matches)||data.matches<0||data.matches>100000)return invalid();
+          const term=data.term.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
+          if(!term||term.length>80||/@|https?:|www\.|(?:\p{Nd}[ .()+-]*){9}/iu.test(term))return reply(204,null,headers);
+          params.q=term; params.n=data.matches;
+        }
+        await sb("rpc/nt_store_record",{method:"POST",body:params});
+        return reply(204,null,headers);
+      }
       case "auth": {
         const action = slug || "";
         if (action === "signup" && method === "POST") {
@@ -1842,6 +1884,14 @@ async function handleApi(req, res, pathname, searchParams) {
               notificationEmailSent = await sendOrderNotificationEmail(order);
             } catch (error) {
               console.error(`Could not send staff notification for order ${order.id}:`, error.message);
+            }
+            // Only a persisted order can close a checkout. Tracking failure must never undo it.
+            const visitor=analyticsVisitor(body.analytics?.visitor);
+            const attempt=body.analytics?.attempt;
+            if(visitor && typeof attempt==="string" && PRODUCT_ID_PATTERN.test(attempt) && session?.role!=="admin" && process.env.VERCEL_ENV!=="preview"){
+              try {
+                await sb("rpc/nt_store_record",{method:"POST",body:{v:visitor,k:"ordered",a:attempt},timeout:1500});
+              } catch { console.warn("Checkout analytics unavailable"); }
             }
             reply(201, { ...order, confirmationEmailSent, notificationEmailSent });
           } catch (error) {

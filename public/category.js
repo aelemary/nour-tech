@@ -399,7 +399,7 @@ function updateHead(filters, count) {
   updateCategorySeo(filters);
 }
 
-function renderProducts() {
+function renderProducts(trackSearch=false) {
   const results = document.getElementById("category-results");
   const empty = document.getElementById("category-empty");
   if (!results) return;
@@ -415,6 +415,7 @@ function renderProducts() {
     results.appendChild(fragment);
   }
   updateHead(filters, filtered.length);
+  if(trackSearch===true) window.ntStats?.search(filters.search,filtered.length);
 }
 
 function applyInitialParams() {
@@ -448,7 +449,7 @@ async function init() {
     populateSpecFilters(state.products.filter(product => catalog.matchesCategory(product.type, filters.category)), filters);
     syncFilterControls(filters);
     setupFilters();
-    renderProducts();
+    renderProducts(true);
   } catch (error) {
     console.error(error);
     const results = document.getElementById("category-results");

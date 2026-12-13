@@ -1,0 +1,17 @@
+#nt-report {min-width:0;color:#182b43}
+#nt-report .admin-surface {padding:18px;margin:16px 0;min-width:0}
+#nt-report h2 {margin:0 0 14px;font-size:1.05rem}
+.ins-tools {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.ins-tools :is(select,input) {width:auto;max-width:100%;padding:9px;border:1px solid #cbd7e4;background:white;color:inherit;border-radius:8px;font:inherit}
+.ins-tools span,#nt-report p {font-size:.86rem;color:#53657b;line-height:1.55}
+.ins-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0}
+.ins-metrics div {padding:14px;border-radius:10px;background:#eff5fb}
+.ins-metrics dt {font-size:.83rem;color:#405974}
+.ins-metrics dd {margin:5px 0 0;color:#123d64;font-size:1.45rem;font-weight:700;overflow-wrap:anywhere}
+.ins-scroll {overflow:auto;max-height:480px}
+#nt-report table {width:100%;border-collapse:collapse;font-size:.87rem;font-variant-numeric:tabular-nums}
+#nt-report :is(td,th) {text-align:right;padding:10px;border-bottom:1px solid #e1e8ef;white-space:nowrap}
+#nt-report :is(td,th):first-child {text-align:left;min-width:170px;max-width:380px;white-space:normal;overflow-wrap:anywhere}
+#nt-report th {position:sticky;top:0;background:#eff5fb;color:#314861}
+#nt-report tbody tr:hover {background:#f5f9fc}
+@media(max-width:900px){.admin-sections {grid-template-columns:repeat(auto-fit,minmax(85px,1fr))}}
