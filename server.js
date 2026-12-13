@@ -5,6 +5,7 @@ const fsSync = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const seo = require("./lib/seo");
+const discovery = require("./lib/discovery");
 const { catalogCardText, componentSpecs } = require("./lib/catalog-card");
 const catalog = require("./public/catalog-categories");
 
@@ -108,34 +109,16 @@ function escapeXml(value = "") {
 }
 
 async function serveSitemap(res) {
-  const pages = [
-    { path: "/", changefreq: "weekly", priority: "1.0" },
-    { path: "/category.html", changefreq: "daily", priority: "0.8" },
-    { path: "/contact.html", changefreq: "monthly", priority: "0.5" },
-    { path: "/shipping-returns.html", changefreq: "monthly", priority: "0.4" },
-  ];
-  const products = await fetchProducts();
-  const stockedTypes = new Set(products.map((product) => catalog.type(product.type)).filter(Boolean));
-  for (const type of stockedTypes) {
-    pages.push({ path: catalog.url(type), changefreq: "daily", priority: "0.9" });
+  const products = (await fetchProducts()).filter(p=>catalog.type(p.type));
+  const urls = new Map([['/contact.html',[]],['/shipping-returns.html',[]]]);
+  for(const lang of ['en','ar']){
+    urls.set(discovery.home(lang),[]);
+    for(const path of discovery.directory(products,lang).keys())urls.set(path,[]);
+    for(const p of products)urls.set(catalog.productPath(p,lang),seo.productImageUrls(p).slice(0,10));
   }
-  (products || []).forEach((product) => {
-    if (!product?.id) return;
-    pages.push({
-      path: `/laptop.html?id=${encodeURIComponent(product.id)}`,
-      changefreq: "weekly",
-      priority: "0.8",
-    });
-  });
-  const entries = pages
-    .map((page) => {
-      const lastmod = page.lastmod && !Number.isNaN(Date.parse(page.lastmod))
-        ? `<lastmod>${new Date(page.lastmod).toISOString().slice(0, 10)}</lastmod>`
-        : "";
-      return `<url><loc>${escapeXml(`${SITE_URL}${page.path}`)}</loc>${lastmod}<changefreq>${page.changefreq}</changefreq><priority>${page.priority}</priority></url>`;
-    })
-    .join("");
-  sendText(res, 200, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</urlset>`, "application/xml; charset=utf-8");
+  const entries = Array.from(urls,([path,images])=>'<url><loc>'+escapeXml(SITE_URL+path)+'</loc>'+
+    images.map(src=>'<image:image><image:loc>'+escapeXml(src)+'</image:loc></image:image>').join('')+'</url>').join('');
+  sendText(res,200,'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries+'</urlset>',"application/xml; charset=utf-8");
 }
 
 async function approvedReviews(productId) {
@@ -151,7 +134,7 @@ async function approvedReviews(productId) {
   }
 }
 
-async function serveProductPage(res, productId) {
+async function serveProductPage(res, productId, lang='en', requested='', query='') {
   const id = String(productId || "").trim();
   if (!PRODUCT_ID_PATTERN.test(id)) {
     sendText(res, 404, "Product not found");
@@ -162,66 +145,78 @@ async function serveProductPage(res, productId) {
     sendText(res, 404, "Product not found");
     return;
   }
+  const correct = catalog.productPath(record,lang);
+  if(requested!==correct){
+    const params=new URLSearchParams(query);params.delete('id');params.delete('lang');
+    res.writeHead(301,{Location:correct+(params.size?'?'+params:'')});res.end();return;
+  }
   const { actualViews, ...product } = record;
   product.views = calculatePublicViews(product.id, actualViews);
   product.componentSpecs = componentSpecs(product);
 
   // Keep product pages available during review storage outages.
-  const reviews = await approvedReviews(product.id).catch(() => null);
-  const productName = truncateText(product.title || product.shortName, 105);
-  const title = `${productName} | ${product.company?.name || "Nour Tech"} | Nour Tech Egypt`;
-  const descriptionSource = String(product.description || "").trim().length >= 60
-    ? product.description
-    : `${productName} from Nour Tech Egypt. Compare its EGP price, detailed specifications, warranty, and delivery anywhere in Egypt.`;
-  const views = seo.productViewText(product.views);
-  const viewSuffix = views ? ` | ${views}` : "";
-  const description = truncateText(descriptionSource, 180 - viewSuffix.length) + viewSuffix;
-  const canonical = `${SITE_URL}/laptop.html?id=${encodeURIComponent(product.id)}`;
+  const [reviews,related] = await Promise.all([
+    approvedReviews(product.id).catch(()=>null),
+    sb("products",{params:{select:"id,type,title,short_name,price,images",type:"eq."+product.type,id:"neq."+product.id,order:"price.asc,id.asc",limit:200}})
+      .then(rows=>rows.filter(r=>r.price>0).sort((x,y)=>Math.abs(x.price-product.price)-Math.abs(y.price-product.price)).slice(0,4)
+        .map(r=>({...r,shortName:r.short_name,cardTitle:r.short_name||r.title}))).catch(()=>[])
+  ]);
+  const a=lang==='ar';
+  const name=truncateText(product.shortName||product.title,85);
+  const title=(a?'سعر ومواصفات '+name+' | نور تك':name+' | Nour Tech Egypt');
+  const price=seo.hasPrice(product.price)?Number(product.price).toLocaleString('en-US')+(a?' جنيه':' EGP'):'';
+  const specs=catalogCardText(product).cardSpecs||product.description||product.title;
+  const description=truncateText([name,price,a?'المواصفات والضمان والتوصيل لكل محافظات مصر':'Specifications, warranty and delivery across Egypt',specs].filter(Boolean).join(' · '),175);
+  const canonical=SITE_URL+correct;
   const image = seo.productImageUrls(product)[0];
   const structuredData = { "@context": "https://schema.org", "@graph": [
-    seo.productSchema(product, reviews || []),
-    seo.breadcrumbs([["Home", `${SITE_URL}/`], [catalog.heading(product.type), `${SITE_URL}${catalog.url(product.type)}`], [product.title, canonical]]),
+    seo.productSchema(product, reviews || [],lang),
+    seo.breadcrumbs([[a?'الرئيسية':'Home', SITE_URL+discovery.home(lang)], [catalog.heading(product.type), SITE_URL+catalog.url(product.type,lang)], [product.title, canonical]]),
   ].filter(Boolean) };
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
+    .replace('</main>',()=> (related.length?'<section class="nt-discovery"><h2>'+(a?'منتجات قريبة في السعر':'Similar products by price')+'</h2><div class="store-product-grid">'+seo.renderCards(related,lang)+'</div></section>':'')+'</main>')
     .replace("<!-- approved-reviews -->", () => reviews ? seo.renderReviews(reviews) : "")
     .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
-  sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }), product), "text/html; charset=utf-8");
+  sendText(res, 200, seo.bootstrap(discovery.localize(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }),lang,correct,product.type,product.id), product), "text/html; charset=utf-8");
 }
 
-async function serveCategoryPage(res, searchParams) {
-  const category = catalog.category(searchParams.get("type"));
-  const { heading, title, description } = catalog.page(category);
-  const canonical = `${SITE_URL}${catalog.url(category)}`;
-  const facets = seo.readCatalogFacets(searchParams);
-  const hasFacet = Boolean(facets.search || facets.brands.length || facets.specs.length || facets.minPrice !== null || facets.maxPrice !== null);
-  const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
-  const filtered = seo.filterCatalog(products, searchParams);
-  const stockedTypes = new Set(products.map((product) => product.type));
-  if (products.some(p => catalog.matchesCategory(p.type, "components"))) stockedTypes.add("components");
-  const links = ["", "components", ...Object.keys(catalog.labels).filter((type) => stockedTypes.has(type) || type === category)]
-    .map((type) => `<a href="${catalog.url(type)}"${type === category ? ' aria-current="page"' : ""}>${seo.escapeHtml(catalog.heading(type))}</a>`).join("");
-  const template = (await fs.readFile(path.join(PUBLIC_DIR, "category.html"), "utf8"))
-    .replace('<h1 id="category-title">Catalog Search</h1>', `<h1 id="category-title">${seo.escapeHtml(heading)}</h1>`)
-    .replace('id="catalog-categories"></nav>', `id="catalog-categories">${links}</nav>`)
-    .replace('<div id="category-results" class="catalog-grid category-results-grid"></div>', () => `<div id="category-results" class="catalog-grid category-results-grid">${seo.renderCards(filtered)}</div>`);
-  sendText(res, 200, seo.bootstrap(seo.injectSeoHead(template, {
-    title, description, canonical, image: `${SITE_URL}/hero-hardware-studio.webp`,
-    robots: hasFacet || (category && !stockedTypes.has(category)) ? "noindex, follow" : "index, follow, max-image-preview:large",
-    structuredData: { "@context": "https://schema.org", "@type": "CollectionPage", name: heading, url: canonical,
-      mainEntity: { "@type": "ItemList", itemListElement: filtered.map((product, index) => ({ "@type": "ListItem", position: index + 1, name: product.title, url: seo.productUrl(product) })) } },
-  }), products), "text/html; charset=utf-8");
+async function serveCategoryPage(res, searchParams, lang, pathName) {
+  const all=(await fetchProducts({includeViews:true})).filter(p=>catalog.type(p.type)).map(productCardData);
+  const pages=discovery.directory(all,lang), page=pages.get(pathName);
+  if(!page)return sendText(res,404,'Category not found');
+  const {type,name,description,items}=page;
+  const a=lang==='ar', canonical=SITE_URL+pathName;
+  const title=name+(a?' | أسعار ومواصفات من نور تك':' | Nour Tech Egypt');
+  const filters=new URLSearchParams(searchParams);filters.set('type',type);
+  const facets=seo.readCatalogFacets(filters);
+  const hasFacet=Boolean(facets.search||facets.brands.length||facets.specs.length||facets.minPrice!==null||facets.maxPrice!==null);
+  const filtered=seo.filterCatalog(items,filters);
+  const links=[...pages.values()].filter(p=>p.kind==='category').map(p=>'<a href="'+p.path+'"'+(p.path===page.path?' aria-current="page"':'')+'>'+seo.escapeHtml(p.name)+'</a>').join('');
+  const template=(await fs.readFile(path.join(PUBLIC_DIR,"category.html"),"utf8"))
+    .replace('<h1 id="category-title">Catalog Search</h1>',()=>'<h1 id="category-title">'+seo.escapeHtml(name)+'</h1>')
+    .replace(/id="category-subtitle">[\s\S]*?<\/p>/,()=>'id="category-subtitle">'+seo.escapeHtml(description)+'</p>')
+    .replace('id="catalog-categories"></nav>',()=>'id="catalog-categories">'+links+'</nav>')
+    .replace('<div id="category-results" class="catalog-grid category-results-grid"></div>',()=>'<div id="category-results" class="catalog-grid category-results-grid">'+seo.renderCards(filtered,lang)+'</div>')
+    .replace('</main>',()=>discovery.links(pages,lang,type,page.path)+'</main>');
+  const head=seo.injectSeoHead(template,{title,description,canonical,image:seo.productImageUrls(items[0])[0]||SITE_URL+'/hero-hardware-studio.webp',
+    robots:hasFacet?'noindex, follow':'index, follow, max-image-preview:large',
+    structuredData:{'@context':'https://schema.org','@type':'CollectionPage',name,url:canonical,inLanguage:lang+'-EG',
+      mainEntity:{'@type':'ItemList',itemListElement:filtered.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.title,url:seo.productUrl(p,lang)}))}}});
+  sendText(res,200,seo.bootstrap(discovery.localize(head,lang,page.path,type),items),'text/html; charset=utf-8');
 }
 
-async function serveHomePage(res) {
+async function serveHomePage(res,lang) {
   const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
   const sections = Object.keys(catalog.labels).map((type) => {
     const items = products.filter((product) => product.type === type);
     if (!items.length) return "";
-    return `<section class="store-product-section"><div class="catalog-heading"><h2>${seo.escapeHtml(catalog.heading(type))}</h2><a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 10))}</div></section>`;
+    return `<section class="store-product-section"><div class="catalog-heading"><h2>${seo.escapeHtml(catalog.heading(type))}</h2><a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 4),lang)}</div></section>`;
   }).join("");
   const template = (await fs.readFile(path.join(PUBLIC_DIR, "index.html"), "utf8"))
     .replace('<div id="results" class="catalog-stack storefront-catalog"></div>', () => `<div id="results" class="catalog-stack storefront-catalog">${sections}</div>`);
-  sendText(res, 200, seo.bootstrap(template, products), "text/html; charset=utf-8");
+  const page=template.replace('</main>',()=>discovery.links(discovery.directory(products,lang),lang)+'</main>');
+  const localized=lang==='ar'?seo.injectSeoHead(page,{title:'نور تك مصر | لابات وقطع كمبيوتر وشاشات',description:'قارن أسعار اللابات وكروت الشاشة والهاردات والشاشات بالجنيه المصري وشوف المواصفات والضمان. توصيل لكل محافظات مصر.',canonical:SITE_URL+'/ar',image:SITE_URL+'/hero-hardware-studio.webp'}):page;
+  sendText(res,200,seo.bootstrap(discovery.localize(localized,lang,discovery.home(lang)),products),'text/html; charset=utf-8');
 }
 
 async function serveMerchantFeed(res) {
@@ -232,13 +227,17 @@ async function serveMerchantFeed(res) {
     .flatMap((product) => {
       const [primaryImage, ...additionalImages] = seo.productImageUrls(product);
       if (!primaryImage) return [];
-      const brand = product.company?.name;
+      const brand = product.company?.name?.trim();
+      const taxonomy={laptop:328,gpu:297,monitor:305,hdd:380,storage:380}[product.type];
+      const identifiers=seo.identifiers(product);
+      const extra=Object.entries({product_type:'Computers > '+catalog.heading(product.type),google_product_category:taxonomy,...identifiers})
+        .filter(([,value])=>value).map(([key,value])=>'<g:'+key+'>'+escapeXml(String(value))+'</g:'+key+'>').join('');
       const gallery = additionalImages.slice(0, 10)
         .map((url) => `<g:additional_image_link>${escapeXml(url)}</g:additional_image_link>`).join("");
-      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(seo.productFeedDescription(product))}</g:description><g:link>${escapeXml(seo.productUrl(product))}</g:link><g:image_link>${escapeXml(primaryImage)}</g:image_link>${gallery}<g:availability>in_stock</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
+      return `<item><g:id>${escapeXml(product.id)}</g:id><g:title>${escapeXml(product.title)}</g:title><g:description>${escapeXml(seo.productFeedDescription(product))}</g:description><g:link>${escapeXml(seo.productUrl(product))}</g:link><g:image_link>${escapeXml(primaryImage)}</g:image_link>${gallery}${extra}<g:availability>${seo.available(product)?"in_stock":"out_of_stock"}</g:availability><g:price>${escapeXml(`${Number(product.price).toFixed(2)} EGP`)}</g:price><g:condition>new</g:condition>${brand ? `<g:brand>${escapeXml(brand)}</g:brand>` : ""}</item>`;
     })
     .join("");
-  const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>In-stock laptops and computer hardware from Nour Tech Egypt</description>${items}</channel></rss>`;
+  const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>Laptops and computer hardware from Nour Tech Egypt</description>${items}</channel></rss>`;
   sendText(res, 200, feed, "application/xml; charset=utf-8");
 }
 
@@ -2074,8 +2073,17 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith("/api/") || /^\/(admin|account|cart|checkout|login|signup)\.html$/.test(pathname)) {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
   }
-  if (pathname === "/") {
-    try { await serveHomePage(res); }
+  const lang = pathname === '/ar' || pathname.startsWith('/ar/') || (!pathname.startsWith('/en/') && searchParams.get('lang')==='ar') ? 'ar':'en';
+  const redirect = dest => {
+    searchParams.delete('lang');
+    res.writeHead(301,{Location:dest+(searchParams.size?'?'+searchParams:'')});res.end();
+  };
+  if(req.headers.host?.toLowerCase()==='www.nourtecheg.com' && ['GET','HEAD'].includes(req.method) && !pathname.startsWith('/api/')){
+    res.writeHead(301,{Location:SITE_URL+pathname+(query?'?'+query:'')});res.end();return;
+  }
+  if(pathname==='/en'||pathname==='/en/'||pathname==='/ar/'||(pathname==='/'&&lang==='ar'))return redirect(discovery.home(lang));
+  if (pathname === "/" || pathname==='/ar') {
+    try { await serveHomePage(res,lang); }
     catch (error) {
       console.error("Failed to render catalog", error.message);
       res.setHeader("Retry-After", "60");
@@ -2108,9 +2116,17 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
+  if (/^\/(ar|en)\//.test(pathname)) {
+    try {
+      const match=pathname.match(/^\/(ar|en)\/product\/[a-z0-9-]+-([0-9a-f-]{36})$/i);
+      if(match)await serveProductPage(res,match[2],lang,pathname,query);
+      else await serveCategoryPage(res,searchParams,lang,pathname);
+    } catch(error){console.error('Localized page',error.message);res.setHeader('Retry-After','60');sendText(res,503,'Temporarily unavailable');}
+    return;
+  }
   if (pathname === "/laptop.html") {
     try {
-      await serveProductPage(res, searchParams.get("id"));
+      await serveProductPage(res, searchParams.get("id"),lang,pathname,query);
     } catch (error) {
       console.error("Failed to render product SEO page", error.message);
       res.setHeader("Retry-After", "60");
@@ -2119,14 +2135,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (pathname === "/category.html") {
-    try {
-      await serveCategoryPage(res, searchParams);
-    } catch (error) {
-      console.error("Failed to render category SEO page", error.message);
-      res.setHeader("Retry-After", "60");
-      sendText(res, 503, "Unable to load category");
-    }
-    return;
+    const type=catalog.category(searchParams.get("type"));
+    searchParams.delete('type');
+    return redirect(catalog.url(type,lang));
   }
   if (pathname.startsWith("/api/")) {
     await handleApi(req, res, pathname, searchParams);

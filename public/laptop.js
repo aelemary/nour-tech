@@ -595,7 +595,7 @@ async function init() {
   setYear();
   updateCartCount();
   const params = new URLSearchParams(window.location.search);
-  const id = params.get("id");
+  const id = document.documentElement.dataset.product || params.get("id");
   const layout = document.getElementById("detail-layout");
 
   if (!id) {

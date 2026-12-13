@@ -3,6 +3,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const nav = document.getElementById("site-nav");
   if (!toggle || !nav) return;
   const accountMenu = nav.querySelector(".nav-account-menu");
+  const lang=document.documentElement.dataset.locale || (document.documentElement.dir==='rtl'?'ar':'en');
+  const catalog=window.NourCatalog;
+  if(catalog && document.documentElement.dataset.locale){
+    document.querySelectorAll('a[href^="/category.html"],a[href="/"],a[href="/#buying-guide"]').forEach(link=>{
+      const url=new URL(link.href);
+      link.href=url.pathname==='/'?(lang==='ar'?'/ar':'/')+url.hash:catalog.url(url.searchParams.get('type'),lang);
+    });
+    const active=document.documentElement.dataset.category;
+    const target=location.pathname==='/'||location.pathname==='/ar'?location.pathname:catalog.url(active,lang);
+    nav.querySelector('a[href="'+target+'"]')?.setAttribute('aria-current','page');
+  }
   const categoryPage = window.location.pathname === "/category.html";
   const breadcrumb = document.querySelector('.detail-layout .breadcrumbs a[href^="/category.html"]');
   const category = new URLSearchParams(categoryPage ? window.location.search : breadcrumb?.search)
@@ -64,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
     searchForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const search = String(new FormData(searchForm).get("search") || "").trim();
-      const url = new URL("/category.html", window.location.origin);
+      const url = new URL(catalog?catalog.url("",lang):"/category.html", window.location.origin);
       if (search) url.searchParams.set("search", search);
       window.location.href = url.toString();
     });

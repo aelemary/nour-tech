@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash, createHmac } = require('node:crypto');
+const catalog = require('../../public/catalog-categories');
 const { products } = require('../fixtures');
 process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL = 'https://database.invalid';
@@ -20,6 +21,7 @@ global.fetch = async (url, options) => {
   if (!String(url).startsWith('https://database.invalid/')) throw new Error('Unexpected external request');
   const request = new URL(url);
   const params = request.searchParams;
+  if (request.pathname === '/rest/v1/nt_preview_reviews') return Response.json([]);
   if (request.pathname === '/rest/v1/rpc/record_product_view') {
     assert.equal(options.method, 'POST');
     const { p_product_id: id, p_visitor_hash: hash } = JSON.parse(options.body);
@@ -125,8 +127,8 @@ test('calculated views stay consistent across public surfaces and repeat visits'
       assert.ok(html.includes(`>Views · ${displayed}<`));
       assert.ok(!html.includes('"actualViews"'));
       if (path.startsWith('/laptop.html')) {
-        assert.match(html, /<meta name="description" content="[^"]+\| Views · [\d,]+"/);
-        assert.ok(html.includes(`| Views · ${displayed}"`));
+        assert.match(html, /<meta name="description" content="[^"]+ EGP/);
+        assert.doesNotMatch(html, /<meta name="description" content="[^"]*Views ·/);
       }
     }
     const cards = await (await get(`/api/products?view=card&ids=${id}`)).json();
@@ -156,7 +158,7 @@ test('home and category expose product names and links without JavaScript', asyn
     const response = await get(path);
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.match(html, /<h3 class="product-title"><a href="https:\/\/nourtecheg.com\/laptop.html/);
+    assert.match(html, /<h3 class="product-title"><a href="\/en\/product\/studio-16-/);
     assert.match(html, />Studio 16<\/a><\/h3>/);
     assert.match(html, />Intel Core i7 · 16 GB · 1 TB SSD<\/p>/);
     assert.match(html, /Test Laptop &amp; Studio/);
@@ -181,13 +183,13 @@ test('admin can publish storage and RAM to the catalog, detail pages, and mercha
       });
       assert.equal(response.status, 201);
       assert.equal((await response.json()).type, listing.type);
-      const category = await (await get(`/category.html?type=${listing.type}`)).text();
+      const category = await (await get(`${catalog.url(listing.type)}`)).text();
       const grid = category.split('id="category-results"')[1].split('id="category-empty"')[0];
       assert.ok(grid.includes(listing.title));
       assert.ok(!grid.includes('Test Laptop'));
-      assert.ok(category.includes(`href="/category.html?type=${listing.type}" aria-current="page"`));
+      assert.ok(category.includes(`href="${catalog.url(listing.type)}" aria-current="page"`));
       const detail = await (await get(`/laptop.html?id=${listing.id}`)).text();
-      assert.ok(detail.includes(`href="/category.html?type=${listing.type}"`));
+      assert.ok(detail.includes(`href="${catalog.url(listing.type)}"`));
       assert.match(detail, /<dt>Capacity<\/dt><dd>/);
     }
     const home = await (await get('/')).text();
@@ -195,7 +197,7 @@ test('admin can publish storage and RAM to the catalog, detail pages, and mercha
     const feed = await (await get('/merchant-feed.xml')).text();
     for (const listing of listings) {
       assert.ok(home.includes(listing.title));
-      assert.ok(sitemap.includes(`/category.html?type=${listing.type}</loc>`));
+      assert.ok(sitemap.includes(`${catalog.url(listing.type)}</loc>`));
       assert.ok(feed.includes(`<g:id>${listing.id}</g:id>`));
     }
     assert.match(feed, /Memory Type: DDR5/);
@@ -207,7 +209,7 @@ test('admin can publish storage and RAM to the catalog, detail pages, and mercha
 test('category facets filter initial HTML and are noindex with a clean canonical', async () => {
   const html = await (await get('/category.html?type=gpu&minPrice=10000&search=graphics')).text();
   assert.match(html, /name="robots" content="noindex, follow"/);
-  assert.match(html, /rel="canonical" href="https:\/\/nourtecheg.com\/category.html\?type=gpu"/);
+  assert.match(html, /rel="canonical" href="https:\/\/nourtecheg.com\/en\/graphics-cards"/);
   const body = html.split('<div id="category-results"')[1].split('<div id="category-empty"')[0];
   assert.match(body, /Test Graphics Card/);
   assert.ok(!body.includes('Test Laptop'));
@@ -274,7 +276,7 @@ test('sitemap paginates beyond the database row limit without fabricated modific
   try {
     const response = await get('/sitemap.xml'); const xml = await response.text();
     assert.equal(response.status, 200);
-    assert.equal((xml.match(/<loc>https:\/\/nourtecheg\.com\/laptop\.html\?id=/g) || []).length, 1001);
+    assert.equal((xml.match(/<loc>https:\/\/nourtecheg\.com\/en\/product\//g) || []).length, 1001);
     assert.deepEqual(offsets, [0, 500, 1000]);
     assert.ok(!xml.includes('<lastmod>'));
   } finally { rows = products; }

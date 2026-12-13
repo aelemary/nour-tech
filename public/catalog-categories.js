@@ -30,9 +30,20 @@
     return group === "components" ? components.has(key) : !group || key === group;
   }
 
-  function url(value) {
+  const paths = { laptop:'laptops', gpu:'graphics-cards', hdd:'hard-drives', storage:'storage', ram:'memory', cpu:'processors', motherboard:'motherboards', power:'power-supplies', desktop:'desktops', monitor:'monitors', printer:'printers', accessory:'accessories', components:'components' };
+  function slug(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  }
+  function locale() {
+    return typeof document !== 'undefined' && document.documentElement.lang.startsWith('ar') ? 'ar' : 'en';
+  }
+  function productPath(p, lang = locale()) {
+    const name = slug(p.shortName || p.title).slice(0,65).replace(/-+$/,'') || 'hardware';
+    return '/' + lang + '/product/' + name + '-' + encodeURIComponent(p.id);
+  }
+  function url(value, lang = locale()) {
     const key = category(value);
-    return key ? `/category.html?type=${key}` : "/category.html";
+    return '/' + lang + '/' + (paths[key] || 'catalog');
   }
 
   function heading(value) {
@@ -116,7 +127,7 @@
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
   }
 
-  const categories = { labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  const categories = { paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();

@@ -90,7 +90,7 @@ test('reduced motion stops autoplay and manual slide controls remain usable', as
   await page.clock.install();
   await page.clock.fastForward(14000);
   await expect(page.locator('[data-hero-slide]').nth(0)).toBeVisible();
-  await page.locator('[data-hero-next]').click();
+  await page.locator('[data-hero-dot="1"]').click();
   await expect(page.locator('[data-hero-slide]').nth(1)).toBeVisible();
   await expect(page.locator('[data-hero-dot="1"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('h1')).toBeVisible();

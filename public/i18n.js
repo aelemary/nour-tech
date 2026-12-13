@@ -5,7 +5,7 @@
   let activeLanguage = ENGLISH;
   const originalText = new WeakMap();
   const originalAttributes = new WeakMap();
-  const originalPageTitle = document.title;
+  const originalPageTitle = typeof document === 'undefined' ? '' : document.title;
 
   // Egyptian Arabic is intentionally conversational rather than formal MSA.
   const arabicText = {
@@ -497,6 +497,11 @@
     "/admin.html": "إدارة نور تك",
   };
 
+  if (typeof module === 'object' && module.exports) {
+    module.exports = {arabicText, arabicAttributes};
+    return;
+  }
+  const route = document.documentElement.dataset.locale;
   function translateTextNode(node) {
     if (node.parentElement?.closest("script, style, textarea, [data-i18n-ignore]")) return;
     const source = originalText.get(node) || node.nodeValue;
@@ -565,7 +570,13 @@
       button.className = "language-toggle";
       button.dataset.languageToggle = "true";
       button.dataset.i18nIgnore = "true";
-      button.addEventListener("click", () => applyLanguage(activeLanguage === ARABIC ? ENGLISH : ARABIC));
+      button.addEventListener("click", () => {
+        const next = activeLanguage === ARABIC ? ENGLISH : ARABIC;
+        if (!route) return applyLanguage(next);
+        const path = location.pathname === '/' ? '/ar' :
+          location.pathname === '/ar' ? '/' : location.pathname.replace(/^\/(ar|en)\//, '/' + next + '/');
+        location.assign(path + location.search + location.hash);
+      });
       actions.insertBefore(button, actions.querySelector(".nav-toggle"));
     });
     document.querySelectorAll("[data-language-toggle]").forEach((button) => {
@@ -582,7 +593,7 @@
     root.lang = isArabic ? "ar-EG" : "en";
     root.dir = isArabic ? "rtl" : "ltr";
     document.body.classList.toggle("is-egyptian-arabic", isArabic);
-    document.title = isArabic
+    if (!route) document.title = isArabic
       ? arabicPageTitles[window.location.pathname] || "نور تك مصر"
       : originalPageTitle;
   }
@@ -598,6 +609,7 @@
   }
 
   function initialLanguage() {
+    if (route) return route;
     const queryLanguage = new URLSearchParams(window.location.search).get("lang");
     if (queryLanguage === ARABIC || queryLanguage === ENGLISH) return queryLanguage;
     try { return localStorage.getItem(STORAGE_KEY) === ARABIC ? ARABIC : ENGLISH; } catch (error) { return ENGLISH; }
@@ -606,7 +618,7 @@
   function initialise() {
     applyLanguage(initialLanguage());
     const titleElement = document.querySelector("title");
-    if (titleElement) {
+    if (titleElement && !route) {
       new MutationObserver(() => {
         if (activeLanguage !== ARABIC) return;
         const translatedTitle = arabicPageTitles[window.location.pathname] || "نور تك مصر";

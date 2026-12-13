@@ -44,7 +44,7 @@
      const table=el('table'),row=el('tr');row.append(el('th',tr('Product','المنتج')));
      const data=ids.map(id=>{
        const p=list.find(x=>x.id===id),cell=el('th');
-       if(p){const a=el('a',p.shortName||p.title);a.href='/laptop.html?id='+id;
+       if(p){const a=el('a',p.shortName||p.title);a.href=window.NourCatalog.productPath(p);
          if(p.images?.[0]){const img=el('img');img.alt='';img.src=p.images[0];a.prepend(img)}cell.append(a)}
        else cell.append(tr('Unavailable','مش متاح'));
        cell.append(button(remove(),()=>{ids=ids.filter(x=>x!==id);save();if(ids.length)show();else modal.close()}));row.append(cell);

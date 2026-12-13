@@ -85,7 +85,7 @@ function setupHeaderSearch() {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const search = String(new FormData(form).get("search") || "").trim();
-    const url = new URL("/category.html", window.location.origin);
+    const url = new URL(catalog.url(""), window.location.origin);
     if (search) url.searchParams.set("search", search);
     window.location.href = url.toString();
   });
@@ -114,7 +114,7 @@ function createProductCard(product) {
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(cardTitle)}</a></h3>
+      <h3 class="product-title"><a href="${catalog.productPath(product)}">${escapeHtml(cardTitle)}</a></h3>
       ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
       <strong class="product-price">${escapeHtml(formatPrice(product.price, product.currency))}</strong>
       ${Number.isSafeInteger(product.views) ? `<span class="product-card-views">Views · ${product.views.toLocaleString("en-EG")}</span>` : ""}
@@ -122,7 +122,7 @@ function createProductCard(product) {
     </div>
   `;
   window.NourImages?.setTileImage(card.querySelector("img"), image);
-  const detailUrl = `/laptop.html?id=${encodeURIComponent(product.id)}`;
+  const detailUrl = `${catalog.productPath(product)}`;
   card.dataset.href = detailUrl;
   window.ntCard?.(card, product);
   return card;

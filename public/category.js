@@ -21,6 +21,7 @@ function setMetaContent(selector, content) {
 }
 
 function updateCategorySeo(filters) {
+  if(document.documentElement.dataset.locale) return;
   const category = filters.category;
   const { title, description } = catalog.page(category);
   const canonicalUrl = new URL(catalog.url(category), "https://nourtecheg.com");
@@ -87,9 +88,8 @@ function setupHeaderSearch() {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const search = String(new FormData(form).get("search") || "").trim();
-    const url = new URL("/category.html", window.location.origin);
-    const currentParams = new URLSearchParams(window.location.search);
-    currentParams.forEach((value, key) => url.searchParams.append(key, value));
+    const url = new URL(window.location.href);
+
     if (search) url.searchParams.set("search", search);
     else url.searchParams.delete("search");
     window.location.href = `${url.pathname}${url.search}`;
@@ -129,7 +129,7 @@ function includesFieldOrProductText(product, fieldValue, search) {
 
 function readFilters() {
   const params = new URLSearchParams(window.location.search);
-  const type = String(params.get("type") || "").toLowerCase();
+  const type = String(document.documentElement.dataset.category ?? params.get("type") ?? "").toLowerCase();
   const price = (key) => {
     const value = params.get(key)?.trim();
     return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? value : "";
@@ -361,7 +361,7 @@ function createProductCard(product) {
     </div>
     <div class="product-body">
       <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title"><a href="/laptop.html?id=${encodeURIComponent(product.id)}">${escapeHtml(cardTitle)}</a></h3>
+      <h3 class="product-title"><a href="${catalog.productPath(product)}">${escapeHtml(cardTitle)}</a></h3>
       ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
       <strong class="product-price">${escapeHtml(priceLabel)}</strong>
       ${Number.isSafeInteger(product.views) ? `<span class="product-card-views">Views · ${product.views.toLocaleString("en-EG")}</span>` : ""}
@@ -378,8 +378,8 @@ function updateHead(filters, count) {
   const subtitle = document.getElementById("category-subtitle");
   const resultCount = document.getElementById("result-count");
   const resultContext = document.getElementById("result-context");
-  if (title) title.textContent = catalog.page(filters.category).heading;
-  if (subtitle) {
+  if (title && !document.documentElement.dataset.locale) title.textContent = catalog.page(filters.category).heading;
+  if (subtitle && !document.documentElement.dataset.locale) {
     subtitle.textContent = filters.category === "laptop"
       ? "Compare genuine laptops for gaming, work, study, and everyday performance."
       : filters.category === "gpu"
