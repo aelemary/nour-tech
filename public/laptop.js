@@ -455,8 +455,8 @@ function renderProduct(product) {
     <aside class="panel detail-purchase">
       <p class="detail-price">${escapeHtml(formatPrice(product.price, product.currency))}</p>
       <div class="btn-stack">
-        <button class="btn btn-primary" data-buy-now="${product.id}">Buy Now</button>
-        <button class="btn btn-outline" data-add-cart="${product.id}">Add to Cart</button>
+        <button class="btn btn-outline" data-buy-now="${product.id}">Buy Now</button>
+        <button class="btn btn-primary" data-add-cart="${product.id}">Add to Cart</button>
       </div>
       <div id="order-status" class="order-status"></div>
       <a class="detail-cart-link" href="/cart.html">View Cart</a>
