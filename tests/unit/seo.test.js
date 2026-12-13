@@ -48,7 +48,7 @@ test('laptop feed descriptions add available specs without repeating the existin
 });
 test('server cards contain real links and escaped text', () => {
   const html = seo.renderCards([product]);
-  assert.match(html, /href="https:\/\/nourtecheg.com\/laptop.html\?id=test"/);
+  assert.match(html, /href="\/en\/product\/laptop-script-script-alert-1-script-test"/);
   assert.ok(!html.includes('<script>'));
   assert.match(html, /&lt;script&gt;/);
 });
