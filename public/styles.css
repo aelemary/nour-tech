@@ -5092,3 +5092,58 @@ body :is(a,button,input,select,summary,textarea):focus-visible {outline:3px soli
 .nt-actions {margin-top:16px}
 .nt-controls {inset-inline-start:14px}
 }
+
+/* Shopping tools */
+.nt-card-tools,.nt-line,.nt-tray,.nt-jump {display:flex;align-items:center;gap:8px}
+.nt-line {justify-content:space-between}
+.nt-card-tools {position:relative;z-index:2;flex-wrap:wrap;margin-top:5px}
+.nt-card-tools button,.nt-dialog button,.nt-tray button,.detail-purchase [data-compare] {border:1px solid #bcd1e4;border-radius:9px;background:white;font:inherit;font-size:13px;font-weight:650;color:#17426c;min-height:42px;padding:7px 10px;cursor:pointer}
+.nt-card-tools button {flex:1 1 auto}
+.nt-card-tools button+button,.nt-tray button:first-child {background:#123d64;color:white;border-color:#123d64}
+.nt-card-tools button:hover,.nt-dialog button:hover,[data-compare][aria-pressed=true],.nt-tray button:hover {background:#bfeefc;color:#103958}
+.nt-warranty {color:#126452;font-size:12px;font-weight:650;align-self:flex-start;background:#e7f7ef;border-radius:6px;padding:4px 8px}
+.product-card .product-price {letter-spacing:-.02em}
+.product-card .product-title {min-height:2.7em}
+.nt-tray {position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:white;z-index:99;padding:7px;box-shadow:0 6px 26px #10294240;border:1px solid #c6dbeb;border-radius:14px;white-space:nowrap}
+body.nt-comparing {padding-bottom:85px}
+.nt-dialog {padding:clamp(12px,3vw,30px);width:min(94vw,1000px);max-height:88dvh;border:none;border-radius:18px;color:#123454}
+.nt-dialog::backdrop {background:#091c33a8}
+.nt-scroll {overflow:auto;max-height:65vh}
+.nt-dialog table {width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.nt-dialog :is(td,th) {padding:12px;text-align:start;border-bottom:1px solid #dde5ed;min-width:165px;overflow-wrap:anywhere}
+.nt-dialog th:first-child {position:sticky;inset-inline-start:0;min-width:98px;background:#eef4fa}
+.nt-diff td {background:#edfaff}
+.nt-dialog img {display:block;height:85px;width:100%;object-fit:contain}
+.nt-dialog a {display:block;margin-bottom:10px;color:#154e78}
+.nt-jump {flex-wrap:wrap;margin:12px 0;gap:16px;font-weight:650;font-size:14px}
+.nt-jump a,#nt-reviews a {color:#0a608b;text-decoration:underline;text-underline-offset:4px}
+.detail-purchase [data-compare] {width:100%}
+.store-detail-page .detail-title {font-size:clamp(20px,2vw,30px);line-height:1.32;text-wrap:pretty}
+.store-detail-page .detail-purchase {background:#f1f7fc;border:1px solid #cddfed;padding:20px}
+.store-detail-page .spec-list .spec-item {border-bottom:1px solid #dde6ef;padding-block:10px}
+#nt-reviews,#nt-specs {scroll-margin-top:160px}
+#nt-reviews {margin-top:24px;padding:clamp(16px,3vw,36px)}
+#nt-reviews form,#nt-reviews label {display:grid;gap:10px}
+#nt-reviews form {max-width:620px;margin-top:18px;gap:16px}
+#nt-reviews :is(select,textarea) {width:100%;padding:10px;border:1px solid #adc6de;font:inherit;background:white;color:#122e46}
+#nt-reviews article,#review-queue article {border-top:1px solid #d9e6ef;padding:14px 0;overflow-wrap:anywhere}
+#nt-reviews strong {color:#975200}
+#review-queue summary {cursor:pointer;font-weight:700}
+#review-queue button {margin-inline-end:8px}
+.store-header .header-search:focus-within {box-shadow:0 0 0 3px #64cef85c}
+.store-header .store-nav a[aria-current] {box-shadow:inset 0 -3px #76d9fd}
+.store-header .header-action-icon svg {display:block;width:21px;height:21px}
+.nt-rack a {transition:transform .18s,border-color .18s}
+.nt-rack a:hover {transform:translateY(-2px)}
+.nt-rack a:hover svg {stroke:#08446a}
+@media(max-width:700px){
+ .nt-card-tools {flex-direction:column-reverse;align-items:stretch;gap:5px}
+ .nt-card-tools button {width:100%;font-size:13px;padding-inline:4px}
+ .nt-dialog :is(td,th) {min-width:112px;padding:7px;font-size:12px}
+ .nt-dialog th:first-child {min-width:76px;max-width:85px}
+ .store-header .header-search input {font-size:16px}
+ .store-detail-page .detail-purchase {padding:14px}
+ .nt-rack {scroll-snap-type:x proximity;scrollbar-width:none}
+ .nt-rack a {scroll-snap-align:start}
+ .nt-rack:after {content:"";flex:0 0 2px}
+}

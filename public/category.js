@@ -369,6 +369,7 @@ function createProductCard(product) {
     </div>
   `;
   window.NourImages?.setTileImage(card.querySelector("img"), image);
+  window.ntCard?.(card, product);
   return card;
 }
 

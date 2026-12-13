@@ -1672,6 +1672,43 @@ async function handleApi(req, res, pathname, searchParams) {
         }
         break;
       }
+      case "reviews": {
+        const table = "nt_preview_reviews";
+        const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+        const noCache = {"Cache-Control":"private, no-store"};
+        if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
+          return reply(403, {error:"Invalid origin"});
+        if (method === "GET" && slug === "pending") {
+          if (!requireAuth(req,res,session,{admin:true})) return;
+          const rows = await sb(table,{params:{select:"id,product_id,rating,comment,created_at",status:"eq.pending",order:"created_at.asc",limit:100}});
+          return reply(200,rows,noCache);
+        }
+        if (!uuid.test(slug)) return reply(400,{error:"Invalid ID"});
+        if (method === "GET") {
+          const rows=await sb(table,{params:{select:"rating,comment,created_at",product_id:"eq."+slug,status:"eq.approved",order:"created_at.desc",limit:100}});
+          return reply(200,rows,noCache);
+        }
+        if (method === "POST") {
+          if (!requireAuth(req,res,session)) return;
+          const body=await parseBody(req);
+          const rating=body?.rating, comment=typeof body?.comment==="string"?body.comment.trim():"";
+          if (!Number.isInteger(rating)||rating<1||rating>5||comment.length<3||comment.length>1000)
+            return reply(400,{error:"Invalid review"});
+          const products=await sb("products",{params:{select:"id",id:"eq."+slug}});
+          if(!products.length)return reply(404,{error:"Unknown product"});
+          const result=await sb(table,{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},
+            params:{on_conflict:"product_id,user_id",select:"id"},body:{product_id:slug,user_id:session.userId,rating,comment}});
+          return result?.length?reply(201,{pending:true}):reply(409,{error:"Already reviewed"});
+        }
+        if(method==="PATCH"){
+          if(!requireAuth(req,res,session,{admin:true}))return;
+          const status=(await parseBody(req))?.status;
+          if(!["approved","rejected"].includes(status))return reply(400,{error:"Invalid status"});
+          const result=await sb(table,{method:"PATCH",params:{id:"eq."+slug,status:"eq.pending",select:"id"},headers:{Prefer:"return=representation"},body:{status}});
+          return result?.length?reply(200,{status}):reply(409,{error:"Already moderated"});
+        }
+        return reply(405,{error:"Unsupported method"});
+      }
       case "orders": {
         if (method === "GET") {
           if (!requireAuth(req, res, session)) return;

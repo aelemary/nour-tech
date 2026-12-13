@@ -124,6 +124,7 @@ function createProductCard(product) {
   window.NourImages?.setTileImage(card.querySelector("img"), image);
   const detailUrl = `/laptop.html?id=${encodeURIComponent(product.id)}`;
   card.dataset.href = detailUrl;
+  window.ntCard?.(card, product);
   return card;
 }
 
