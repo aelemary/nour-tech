@@ -17,8 +17,10 @@ let componentToCreate;
 const offsets = [];
 const recordedVisitors = new Map();
 const viewRequests = [];
+let databaseCalls = 0;
 // Only the server's database transport is replaced; requests exercise real HTTP routes.
 global.fetch = async (url, options) => {
+  databaseCalls++;
   if (!String(url).startsWith('https://database.invalid/')) throw new Error('Unexpected external request');
   const request = new URL(url);
   const params = request.searchParams;
@@ -87,14 +89,64 @@ before(async () => { await new Promise(resolve => server.listen(0, '127.0.0.1', 
 after(async () => { await new Promise(resolve => server.close(resolve)); global.fetch = realFetch; });
 const get = (path, options) => realFetch(origin + path, options);
 
-function adminHeaders() {
+function sessionHeaders(role, exp = Math.floor(Date.now() / 1000) + 60) {
   const header = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url');
   const payload = Buffer.from(JSON.stringify({
-    sub: 'test-admin', username: 'fixture', role: 'admin', exp: Math.floor(Date.now() / 1000) + 60,
+    sub: 'test-' + role, username: 'fixture', role, exp,
   })).toString('base64url');
   const signature = createHmac('sha256', 'test-only').update(`${header}.${payload}`).digest('base64url');
   return { cookie: `sessionId=${header}.${payload}.${signature}` };
 }
+
+const adminHeaders = () => sessionHeaders('admin');
+
+async function assertDenied(method, path, headers, status, error) {
+  const beforeCalls = databaseCalls;
+  const response = await get('/api/' + path, { method, headers, redirect: 'manual' });
+  assert.equal(response.status, status);
+  assert.deepEqual(await response.json(), { error });
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(databaseCalls, beforeCalls, 'denied request reached database transport');
+}
+
+const productId = products[0].id;
+for (const [method, path] of [
+  ['GET', 'products?view=admin'], ['POST', 'products'],
+  ['PATCH', 'products/' + productId], ['DELETE', 'products/' + productId],
+  ['GET', 'laptops?view=admin'], ['POST', 'laptops'],
+  ['PATCH', 'laptops/' + productId], ['DELETE', 'laptops/' + productId],
+  ['POST', 'companies'], ['DELETE', 'companies/fixture'],
+  ['GET', 'reviews/pending'], ['PATCH', 'reviews/' + productId],
+  ['PATCH', 'orders/fixture'], ['GET', 'users'], ['DELETE', 'users/fixture'],
+  ['PUT', 'contact'], ['POST', 'uploads'],
+]) {
+  test(method + ' ' + path + ' requires a session', async () => {
+    await assertDenied(method, path, {}, 401, 'Unauthorized');
+  });
+  test(method + ' ' + path + ' rejects regular customers', async () => {
+    await assertDenied(method, path, sessionHeaders('user'), 403, 'Forbidden');
+  });
+}
+
+test('anonymous visitors cannot read order history', async () => {
+  await assertDenied('GET', 'orders', {}, 401, 'Unauthorized');
+});
+test('anonymous visitors cannot submit reviews', async () => {
+  await assertDenied('POST', 'reviews/' + productId, {}, 401, 'Unauthorized');
+});
+test('expired admin sessions are rejected', async () => {
+  await assertDenied('GET', 'users', sessionHeaders('admin', 1), 401, 'Unauthorized');
+});
+test('invalid session signatures are rejected', async () => {
+  const { cookie } = adminHeaders();
+  await assertDenied('GET', 'users', { cookie: cookie + 'x' }, 401, 'Unauthorized');
+});
+test('cross-origin review updates are rejected even for admins', async () => {
+  await assertDenied('PATCH', 'reviews/' + productId, {
+    ...adminHeaders(), origin: 'https://other.invalid',
+  }, 403, 'Invalid origin');
+});
 
 test('calculated views stay consistent across public surfaces and repeat visits', async () => {
   const id = products[0].id;
