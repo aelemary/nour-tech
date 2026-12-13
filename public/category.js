@@ -24,7 +24,7 @@ function updateCategorySeo(filters) {
   const category = filters.category;
   const { title, description } = catalog.page(category);
   const canonicalUrl = new URL(catalog.url(category), "https://nourtecheg.com");
-  const hasFacet = Boolean(filters.search || filters.brands.length || filters.minPrice || filters.maxPrice);
+  const hasFacet = Boolean(filters.search || filters.brands.length || filters.specs.length || filters.minPrice || filters.maxPrice);
   const emptyCategory = category && !state.products.some((product) => product.type === category);
   document.title = title;
   setMetaContent('meta[name="description"]', description);
@@ -138,6 +138,7 @@ function readFilters() {
     category: catalog.type(type),
     search: String(params.get("search") || "").trim(),
     brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
+    specs: params.getAll("spec"),
     minPrice: price("minPrice"),
     maxPrice: price("maxPrice"),
   };
@@ -162,6 +163,7 @@ function filterProducts(products, filters) {
     if (search && !productText(product).includes(search)) return false;
     if (filters.brands.length && !filters.brands.includes(productBrand(product))) return false;
     if (!matchesPriceRange(product, filters.minPrice, filters.maxPrice)) return false;
+    if (!catalog.matchesSpecFacets(product, filters.specs)) return false;
     return true;
   });
 }
@@ -230,6 +232,46 @@ function populateBrandFilters(products, filters) {
   });
 }
 
+function populateSpecFilters(products, filters) {
+  const root = document.getElementById("filter-specs");
+  if (!root) return;
+  root.replaceChildren();
+  if (!filters.category) return;
+  const values = new Map();
+  for (const product of products) {
+    for (const [key, value] of Object.entries(product.facets || catalog.specFacets(product))) {
+      if (!catalog.facetLabels[key]) continue;
+      if (!values.has(key)) values.set(key, new Set());
+      values.get(key).add(value);
+    }
+  }
+  for (const [key, label] of Object.entries(catalog.facetLabels)) {
+    const options = values.get(key);
+    if (!options?.size) continue;
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "model-filter";
+    const legend = document.createElement("legend");
+    legend.textContent = label;
+    const list = document.createElement("div");
+    list.className = "model-options";
+    for (const value of Array.from(options).sort((a,b) => a.localeCompare(b, undefined, {numeric:true}))) {
+      const option = document.createElement("label");
+      option.className = "model-option";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = "spec";
+      input.value = key + ":" + value;
+      input.checked = filters.specs.includes(input.value);
+      const span = document.createElement("span");
+      span.textContent = value;
+      option.append(input, span);
+      list.append(option);
+    }
+    fieldset.append(legend,list);
+    root.append(fieldset);
+  }
+}
+
 function syncFilterControls(filters) {
   const minRange = document.getElementById("filter-price-min");
   const maxRange = document.getElementById("filter-price-max");
@@ -246,7 +288,7 @@ function syncFilterControls(filters) {
   updatePriceRangeDisplay();
 }
 
-function updateFilterUrl(updates = {}, brands = []) {
+function updateFilterUrl(updates = {}, brands = [], specs = []) {
   const url = new URL(window.location.href);
   Object.entries(updates).forEach(([key, value]) => {
     if (value) url.searchParams.set(key, value);
@@ -255,6 +297,8 @@ function updateFilterUrl(updates = {}, brands = []) {
   url.searchParams.delete("model");
   url.searchParams.delete("brand");
   brands.forEach((brand) => url.searchParams.append("brand", brand));
+  url.searchParams.delete("spec");
+  specs.forEach((spec) => url.searchParams.append("spec", spec));
   window.history.replaceState({}, "", `${url.pathname}${url.search}`);
 }
 
@@ -285,7 +329,7 @@ function setupFilters() {
       ram: "",
       gpuFamily: "",
       vram: "",
-    }, brands);
+    }, brands, Array.from(form.querySelectorAll('input[name="spec"]:checked'), input => input.value));
     const filters = readFilters();
     updateCategorySeo(filters);
     syncFilterControls(filters);
@@ -296,6 +340,7 @@ function setupFilters() {
     const filters = readFilters();
     updateCategorySeo(filters);
     populateBrandFilters(state.products.filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category), filters);
+    populateSpecFilters(state.products.filter(product => product.type === filters.category), filters);
     syncFilterControls(filters);
     renderProducts();
   });
@@ -341,7 +386,7 @@ function updateHead(filters, count) {
         : "Compare brands, specifications, and prices in EGP.";
   }
   if (resultCount) resultCount.textContent = `${count} product${count === 1 ? "" : "s"}`;
-  const activeFilters = filters.brands.length + [filters.minPrice, filters.maxPrice].filter(Boolean).length;
+  const activeFilters = filters.brands.length + filters.specs.length + [filters.minPrice, filters.maxPrice].filter(Boolean).length;
   if (resultContext) {
     resultContext.textContent = [
       filters.search ? `Search: "${filters.search}"` : "",
@@ -399,6 +444,7 @@ async function init() {
       state.products.filter((product) => !filters.category || String(product.type || "").toLowerCase() === filters.category),
       filters
     );
+    populateSpecFilters(state.products.filter(product => product.type === filters.category), filters);
     syncFilterControls(filters);
     setupFilters();
     renderProducts();
