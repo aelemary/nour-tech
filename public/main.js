@@ -200,7 +200,7 @@ function renderProducts(products) {
   const grouped = groupProducts(products);
   const categoryOrder = Object.keys(catalog.labels).filter((type) => grouped[type]?.length);
   categoryOrder.forEach((type) => {
-    const items = grouped[type] || [];
+    const items = catalog.sortLaptops(grouped[type] || []);
     const section = document.createElement("section");
     section.className = `catalog-section store-product-section store-product-section-${type}`;
     section.innerHTML = `
