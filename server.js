@@ -208,7 +208,7 @@ async function serveCategoryPage(res, searchParams, lang, pathName) {
 async function serveHomePage(res,lang) {
   const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
   const sections = Object.keys(catalog.labels).map((type) => {
-    const items = products.filter((product) => product.type === type);
+    const items = catalog.sortLaptops(products.filter((product) => product.type === type));
     if (!items.length) return "";
     return `<section class="store-product-section"><div class="catalog-heading"><h2>${seo.escapeHtml(catalog.heading(type))}</h2><a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 4),lang)}</div></section>`;
   }).join("");
