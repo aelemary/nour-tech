@@ -139,6 +139,7 @@ function readFilters() {
     search: String(params.get("search") || "").trim(),
     brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
     specs: params.getAll("spec"),
+    sort: params.get("sort") === "price-asc" ? "price-asc" : "price-desc",
     minPrice: price("minPrice"),
     maxPrice: price("maxPrice"),
   };
@@ -305,6 +306,18 @@ function updateFilterUrl(updates = {}, brands = [], specs = []) {
 function setupFilters() {
   const form = document.getElementById("catalog-filters");
   if (!form) return;
+  const sort = document.getElementById("laptop-sort");
+  if (sort && readFilters().category === "laptop") {
+    sort.closest("label").hidden = false;
+    sort.value = readFilters().sort;
+    sort.addEventListener("change", () => {
+      const url = new URL(window.location.href);
+      if (sort.value === "price-asc") url.searchParams.set("sort", "price-asc");
+      else url.searchParams.delete("sort");
+      window.history.replaceState({}, "", url.pathname + url.search);
+      renderProducts();
+    });
+  }
   const minRange = document.getElementById("filter-price-min");
   const maxRange = document.getElementById("filter-price-max");
   [minRange, maxRange].filter(Boolean).forEach((range) => {
@@ -404,7 +417,7 @@ function renderProducts(trackSearch=false) {
   const empty = document.getElementById("category-empty");
   if (!results) return;
   const filters = readFilters();
-  const filtered = filterProducts(state.products, filters);
+  const filtered = catalog.sortLaptops(filterProducts(state.products, filters), filters.category === "laptop" ? filters.sort : undefined);
   results.innerHTML = "";
   if (!filtered.length) {
     if (empty) empty.hidden = false;
