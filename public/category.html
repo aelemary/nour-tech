@@ -110,6 +110,13 @@
             <h2 id="result-count">Products</h2>
             <span id="result-context"></span>
           </div>
+          <label hidden style="margin:0 0 14px;width:fit-content">
+            <span>Sort by</span>
+            <select id="laptop-sort" style="max-width:100%;padding:8px 12px;border-radius:8px">
+              <option value="price-desc">Price: high to low</option>
+              <option value="price-asc">Price: low to high</option>
+            </select>
+          </label>
           <div id="category-results" class="catalog-grid category-results-grid"></div>
           <div id="category-empty" class="empty-state" hidden>Nothing matched your search.</div>
         </section>
@@ -128,11 +135,11 @@
     <script src="/auth.js?v=20261206-storefront" defer></script>
     <script src="/cart-storage.js?v=stats1" defer></script>
     <script src="/product-images.js" defer></script>
-    <script src="/catalog-categories.js?v=discover1" defer></script>
+    <script src="/catalog-categories.js?v=laptop-sort1" defer></script>
     <script src="/shop-tools.js?v=discover1" defer></script>
-    <script src="/category.js?v=stats1" defer></script>
+    <script src="/category.js?v=laptop-sort1" defer></script>
     <script src="/footer.js?v=20260813-socials" defer></script>
     <script src="/nav.js?v=discover1" defer></script>
-    <script src="/i18n.js?v=discover1" defer></script>
+    <script src="/i18n.js?v=laptop-sort1" defer></script>
   </body>
 </html>
