@@ -127,7 +127,23 @@
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
   }
 
-  const categories = { paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  // Sort only laptops, without moving other product types or mutating inventory.
+  function sortLaptops(products, order = "price-desc") {
+    const price = product => {
+      const value = Number(product.price);
+      return Number.isFinite(value) && value > 0 ? value : null;
+    };
+    const laptops = products.filter(product => type(product.type) === "laptop").sort((a, b) => {
+      const x = price(a), y = price(b);
+      if (x === null) return y === null ? 0 : 1;
+      if (y === null) return -1;
+      return order === "price-asc" ? x - y : y - x;
+    });
+    let index = 0;
+    return products.map(product => type(product.type) === "laptop" ? laptops[index++] : product);
+  }
+
+  const categories = { sortLaptops, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();
