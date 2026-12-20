@@ -41,6 +41,9 @@
 
     "Your trusted destination for laptops and components": "مكانك الموثوق لشراء لابات وقطع كمبيوتر",
     "Home": "الرئيسية",
+    "Browse by category": "اتسوّق حسب القسم",
+    "All categories": "كل الأقسام",
+    "Show fewer": "اعرض أقل",
     "Components": "قطع كمبيوتر",
     "Shop components": "اتفرج على قطع الكمبيوتر",
     "Laptops & Components": "لابات وقطع كمبيوتر",

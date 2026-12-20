@@ -128,35 +128,37 @@ function createProductCard(product) {
   return card;
 }
 
-function setMerchandisingImages(products) {
+function renderCategoryTiles(products) {
   const rack = document.querySelector(".nt-rack");
   if (!rack) return;
-  const types = ["laptop", "gpu", "monitor", "storage", "hdd", "ram", "cpu", "motherboard", "power", "desktop", "printer", "accessory"];
-  for (const type of types) {
-    const items = products.filter(item => item.type === type);
-    if (!items.length) continue;
+  const tiles = rack.querySelector("#category-tiles");
+  const toggle = rack.querySelector("button");
+  const order = ["laptop", "gpu", "cpu", "monitor", "storage", "ram", "hdd", "motherboard", "power", "desktop", "printer", "accessory"];
+  const available = new Set(products.map(product => product.type));
+  const links = order.filter(type => available.has(type)).map(type => {
     const link = document.createElement("a");
     link.href = catalog.url(type);
-    const symbols = {
-      laptop: "M5 16V5h14v11M2 16h20l-2 3H4z",
-      gpu: "M2 5v14m0-12h20v10H2m4 0v2h9v-2M5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m9 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
-      monitor: "M2 4h20v13H2zM12 17v4m-5 0h10",
-      storage: "M2 8h20v8H2zM6 11v2m4-2v2m4-2v2m5-5v8",
-      hdd: "M5 2h14v20H5zM8 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0m8 4-4-4m-4 8h3",
-      ram: "M2 7h20v9H2zM5 10v3m4-3v3m5-3v3m5-3v3M5 18h14"
-    };
-    const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
-    icon.setAttribute("viewBox","0 0 24 24");
-    icon.setAttribute("aria-hidden","true");
-    const path = document.createElementNS(icon.namespaceURI,"path");
-    path.setAttribute("d", symbols[type] || "M4 4h16v16H4zM9 9h6v6H9z");
-    icon.append(path);
-    link.append(icon);
-    const label = document.createElement("span");
-    label.textContent = catalog.heading(type);
-    link.append(label);
-    rack.append(link);
+    link.dataset.type = type;
+    const image = new Image(512, 512);
+    image.alt = "";
+    image.src = `/categories/${type}.webp`;
+    link.append(image, catalog.heading(type));
+    return link;
+  });
+  tiles.replaceChildren(...links);
+  rack.hidden = !links.length;
+
+  const extra = links.slice(6);
+  toggle.hidden = !extra.length;
+  const [showAll, showFewer] = toggle.querySelectorAll("span");
+  function setExpanded(expanded) {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    showAll.hidden = expanded;
+    showFewer.hidden = !expanded;
+    extra.forEach(link => { link.hidden = !expanded; });
   }
+  setExpanded(false);
+  toggle.onclick = () => setExpanded(toggle.getAttribute("aria-expanded") !== "true");
 }
 
 function setYear() {
@@ -228,7 +230,7 @@ async function init() {
     const initial = document.getElementById("catalog-data");
     const inventory = initial ? JSON.parse(initial.textContent) : await loadInventory();
     state.allProducts = (inventory || []).filter((product) => catalog.type(product.type));
-    setMerchandisingImages(state.allProducts);
+    renderCategoryTiles(state.allProducts);
     renderProducts(state.allProducts);
   } catch (error) {
     console.error(error);
