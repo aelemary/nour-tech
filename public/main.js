@@ -143,7 +143,11 @@ function setMerchandisingImages(products) {
       monitor: "M2 4h20v13H2zM12 17v4m-5 0h10",
       storage: "M2 8h20v8H2zM6 11v2m4-2v2m4-2v2m5-5v8",
       hdd: "M5 2h14v20H5zM8 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0m8 4-4-4m-4 8h3",
-      ram: "M2 7h20v9H2zM5 10v3m4-3v3m5-3v3m5-3v3M5 18h14"
+      ram: "M2 7h20v9H2zM5 10v3m4-3v3m5-3v3m5-3v3M5 18h14",
+      cpu: "M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3",
+      motherboard: "M3 2h18v20H3zM6 5h6v6H6zM15 5v7m3-7v7M6 15h12M6 18h7m4 0h1",
+      desktop: "M2 5h12v11H2zM8 16v4m-4 0h8M17 3h5v17h-5zM17 8h5M19.5 16v.5",
+      printer: "M6 8V3h12v5M6 17H2v-7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7h-4M6 14h12v7H6zM17 11h1M9 17.5h6"
     };
     const icon = document.createElementNS("http://www.w3.org/2000/svg","svg");
     icon.setAttribute("viewBox","0 0 24 24");
