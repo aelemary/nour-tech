@@ -133,7 +133,7 @@ function renderCategoryTiles(products) {
   if (!rack) return;
   const tiles = rack.querySelector("#category-tiles");
   const toggle = rack.querySelector("button");
-  const order = ["laptop", "gpu", "cpu", "monitor", "storage", "ram", "hdd", "motherboard", "power", "desktop", "printer", "accessory"];
+  const order = ["laptop", "hdd", "gpu", "storage", "desktop", "ram", "printer", "monitor", "cpu", "motherboard", "power", "accessory"];
   const available = new Set(products.map(product => product.type));
   const links = order.filter(type => available.has(type)).map(type => {
     const link = document.createElement("a");
