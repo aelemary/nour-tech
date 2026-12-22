@@ -148,7 +148,12 @@ test('corrupt saved cart does not break product rendering', async ({ page }) => 
 });
 
 test('long filter lists scroll within the sticky panel and brand marks remain accessible', async ({ page }, testInfo) => {
-  const brands = ['ASUS', 'HP', 'Lenovo', 'MSI', 'Samsung', 'Acer', 'Dell', 'Intel', 'Kingston', 'NVIDIA GeForce', 'Example'];
+  const brands = [
+    'ADATA', 'AMD', 'ASUS', 'Acer', 'Addlink', 'Amd Radeon', 'Apacer', 'Crucial',
+    'DELL', 'HIKSEMI', 'HP', 'Intel', 'Kingston', 'LENOVO', 'Lexar', 'MSI',
+    'NVIDIA GeForce', 'Ramos', 'Samsung', 'SanDisk', 'Timetec', 'Transcend',
+    'TwinMOS', 'Western Digital', 'Example',
+  ];
   await page.route('**/en/laptops', async route => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/(<script id="catalog-data" type="application\/json">)([\s\S]*?)(<\/script>)/, (_, open, json, close) => {
@@ -176,6 +181,11 @@ test('long filter lists scroll within the sticky panel and brand marks remain ac
   await expect(asus).toBeAttached();
   await expect(asus.locator('..').locator('img')).toHaveAttribute('src', '/brands/asus.svg');
   await expect.poll(() => asus.locator('..').locator('img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  for (const brand of brands.filter(name => name !== 'Example')) {
+    const checkbox = form.getByRole('checkbox', { name: brand, exact: true });
+    const logo = checkbox.locator('..').locator('img');
+    await expect.poll(() => logo.evaluate(img => img.complete && img.naturalWidth > 0), { message: brand }).toBe(true);
+  }
   await expect(form.getByRole('checkbox', { name: 'Example', exact: true })).toBeAttached();
   await page.evaluate(() => window.scrollTo(0, 1000));
   await expect.poll(async () => (await panel.boundingBox()).y).toBeLessThan(25);

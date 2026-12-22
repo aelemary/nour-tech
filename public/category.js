@@ -182,15 +182,23 @@ function updatePriceRangeDisplay() {
   if (maxValue) maxValue.textContent = high >= maximum ? "Any price" : formatPrice(high);
 }
 
-// Self-hosted brand marks from Simple Icons. Aliases retain their catalog names.
+// Self-hosted manufacturer marks. Aliases retain their original catalog names.
 const brandLogos = new Map([
-  ["acer", "acer"], ["amd", "amd"], ["amd radeon", "amd"],
-  ["asus", "asus"], ["dell", "dell"], ["hp", "hp"], ["intel", "intel"],
-  ["kingston", "kingstontechnology"], ["kingston technology", "kingstontechnology"],
-  ["lenovo", "lenovo"], ["msi", "msi"], ["nvidia", "nvidia"],
-  ["nvidia geforce", "nvidia"], ["razer", "razer"], ["samsung", "samsung"],
+  ["acer", "acer.svg"], ["adata", "adata.webp"], ["addlink", "addlink.webp"],
+  ["amd", "amd.svg"], ["amd radeon", "amd.svg"], ["apacer", "apacer.webp"],
+  ["asus", "asus.svg"], ["crucial", "crucial.webp"], ["dell", "dell.svg"],
+  ["hiksemi", "hiksemi.webp"], ["hp", "hp.svg"], ["intel", "intel.svg"],
+  ["kingston", "kingstontechnology.svg"], ["kingston technology", "kingstontechnology.svg"],
+  ["lenovo", "lenovo.svg"], ["lexar", "lexar.webp"], ["msi", "msi.svg"],
+  ["nvidia", "nvidia.svg"], ["nvidia geforce", "nvidia.svg"], ["ramos", "ramos.webp"],
+  ["razer", "razer.svg"], ["samsung", "samsung.svg"], ["sandisk", "sandisk.webp"],
+  ["timetec", "timetec.webp"], ["transcend", "transcend.webp"], ["twinmos", "twinmos.webp"],
+  ["western digital", "westerndigital.webp"], ["wd", "westerndigital.webp"],
 ]);
-const wordmarkBrands = new Set(["acer", "amd", "asus", "dell", "hp", "intel", "lenovo", "samsung"]);
+const wordmarkBrands = new Set([
+  "acer", "adata", "amd", "apacer", "asus", "crucial", "dell", "hiksemi", "hp",
+  "intel", "lenovo", "lexar", "ramos", "samsung", "sandisk", "transcend",
+]);
 
 function populateBrandFilters(products, filters) {
   const container = document.getElementById("filter-brands");
@@ -217,7 +225,8 @@ function populateBrandFilters(products, filters) {
       const image = document.createElement("img");
       image.className = "brand-option-logo";
       image.alt = "";
-      image.src = `/brands/${logo}.svg`;
+      image.src = `/brands/${logo}`;
+      if (key === "addlink") image.classList.add("brand-option-logo-inverse");
       image.addEventListener("error", () => {
         image.remove();
         text.classList.remove("brand-wordmark-name");

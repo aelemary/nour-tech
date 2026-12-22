@@ -5276,9 +5276,14 @@ body.nt-comparing {padding-bottom:85px}
 .brand-option-logo {
   display: block;
   width: 100%;
-  max-width: 62px;
+  max-width: 70px;
   height: 24px;
   object-fit: contain;
+}
+.brand-option-logo-inverse {
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: #19212a;
 }
 .brand-option-name {
   font-size: 11px;
