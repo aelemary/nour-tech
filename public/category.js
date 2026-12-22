@@ -182,6 +182,16 @@ function updatePriceRangeDisplay() {
   if (maxValue) maxValue.textContent = high >= maximum ? "Any price" : formatPrice(high);
 }
 
+// Self-hosted brand marks from Simple Icons. Aliases retain their catalog names.
+const brandLogos = new Map([
+  ["acer", "acer"], ["amd", "amd"], ["amd radeon", "amd"],
+  ["asus", "asus"], ["dell", "dell"], ["hp", "hp"], ["intel", "intel"],
+  ["kingston", "kingstontechnology"], ["kingston technology", "kingstontechnology"],
+  ["lenovo", "lenovo"], ["msi", "msi"], ["nvidia", "nvidia"],
+  ["nvidia geforce", "nvidia"], ["razer", "razer"], ["samsung", "samsung"],
+]);
+const wordmarkBrands = new Set(["acer", "amd", "asus", "dell", "hp", "intel", "lenovo", "samsung"]);
+
 function populateBrandFilters(products, filters) {
   const container = document.getElementById("filter-brands");
   if (!container) return;
@@ -189,15 +199,34 @@ function populateBrandFilters(products, filters) {
   container.innerHTML = "";
   available.forEach((brand) => {
     const label = document.createElement("label");
-    label.className = "model-option";
+    label.className = "model-option brand-option";
+    label.title = brand;
     const input = document.createElement("input");
     input.type = "checkbox";
     input.name = "brand";
     input.value = brand;
     input.checked = filters.brands.includes(brand);
+    const identity = document.createElement("span");
+    identity.className = "brand-option-identity";
     const text = document.createElement("span");
+    text.className = "brand-option-name";
     text.textContent = brand;
-    label.append(input, text);
+    const key = brand.trim().toLowerCase();
+    const logo = brandLogos.get(key);
+    if (logo) {
+      const image = document.createElement("img");
+      image.className = "brand-option-logo";
+      image.alt = "";
+      image.src = `/brands/${logo}.svg`;
+      image.addEventListener("error", () => {
+        image.remove();
+        text.classList.remove("brand-wordmark-name");
+      }, { once: true });
+      if (wordmarkBrands.has(key)) text.classList.add("brand-wordmark-name");
+      identity.append(image);
+    }
+    identity.append(text);
+    label.append(input, identity);
     container.appendChild(label);
   });
 }

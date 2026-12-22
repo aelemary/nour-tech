@@ -5208,3 +5208,112 @@ body.nt-comparing {padding-bottom:85px}
  .store-header .header-search input {font-size:16px}
  .store-detail-page .detail-purchase {padding:14px}
 }
+
+/* Keep catalog filters within the viewport while products scroll beside them. */
+.catalog-page-layout .category-filter-panel {
+  z-index: 5;
+}
+#main-content .category-filter-panel .filter-disclosure {
+  box-shadow: none;
+}
+.category-filter-panel .catalog-filters {
+  max-height: calc(100vh - 14.5rem);
+  max-height: max(100px, calc(100dvh - 14.5rem));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding: 3px 7px 3px 3px;
+}
+.category-filter-panel .catalog-filter-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #d6e2eb;
+}
+#filter-specs {
+  display: grid;
+  gap: 1rem;
+}
+#filter-specs:empty {
+  display: none;
+}
+.category-filter-panel .brand-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.category-filter-panel .brand-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 61px;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 5px 6px;
+  border: 1px solid #d6e2eb;
+  border-radius: 8px;
+  background: white;
+  text-align: center;
+}
+.brand-option > input {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: 5px;
+  width: 13px;
+  height: 13px;
+}
+.brand-option-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 6px;
+}
+.brand-option-logo {
+  display: block;
+  width: 100%;
+  max-width: 62px;
+  height: 24px;
+  object-fit: contain;
+}
+.brand-option-name {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.brand-wordmark-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.category-filter-panel .brand-option:hover {
+  border-color: #8eb4d5;
+}
+.category-filter-panel .brand-option:has(input:checked) {
+  background: #e7f2fc;
+  border-color: #176fd1;
+}
+.brand-option:focus-within {
+  outline: 2px solid #1484be;
+  outline-offset: 1px;
+}
+@media (max-width: 760px) {
+  .catalog-page-layout .category-filter-panel {
+    position: sticky;
+    top: 8px;
+  }
+  .category-filter-panel .catalog-filters {
+    max-height: 56vh;
+    max-height: 56dvh;
+  }
+  .category-filter-panel .brand-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

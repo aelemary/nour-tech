@@ -1,0 +1,1 @@
+Brand artwork sourced from Simple Icons 16.41.0 (https://simpleicons.org/). The SVG viewBoxes are cropped to artwork bounds and filled with the published brand colors. Brand names and marks identify the manufacturers of products sold in the catalog.

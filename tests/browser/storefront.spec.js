@@ -146,3 +146,51 @@ test('corrupt saved cart does not break product rendering', async ({ page }) => 
   await page.locator('[data-add-cart]').click();
   await expect(page.locator('#cart-count')).toHaveText('1');
 });
+
+test('long filter lists scroll within the sticky panel and brand marks remain accessible', async ({ page }, testInfo) => {
+  const brands = ['ASUS', 'HP', 'Lenovo', 'MSI', 'Samsung', 'Acer', 'Dell', 'Intel', 'Kingston', 'NVIDIA GeForce', 'Example'];
+  await page.route('**/en/laptops', async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/(<script id="catalog-data" type="application\/json">)([\s\S]*?)(<\/script>)/, (_, open, json, close) => {
+      const products = JSON.parse(json);
+      const base = products[0];
+      const more = Array.from({ length: 40 }, (_, i) => ({
+        ...base, id: 'filter-fixture-' + i, title: 'Fixture laptop ' + i,
+        company: { name: brands[i % brands.length] },
+        facets: { cpu: 'Intel Core i7 ' + (10000 + i), memory: i + ' GB' },
+      }));
+      return open + JSON.stringify([...products, ...more]) + close;
+    });
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/en/laptops');
+  const disclosure = page.locator('.filter-disclosure');
+  const summary = disclosure.locator('summary');
+  const mobile = await summary.isVisible();
+  if (mobile) await summary.click();
+  const form = page.locator('#catalog-filters');
+  const panel = page.locator('.category-filter-panel');
+  const clear = page.locator('#clear-filters');
+  await expect.poll(() => form.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  const asus = form.getByRole('checkbox', { name: 'ASUS', exact: true });
+  await expect(asus).toBeAttached();
+  await expect(asus.locator('..').locator('img')).toHaveAttribute('src', '/brands/asus.svg');
+  await expect.poll(() => asus.locator('..').locator('img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(form.getByRole('checkbox', { name: 'Example', exact: true })).toBeAttached();
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await expect.poll(async () => (await panel.boundingBox()).y).toBeLessThan(25);
+  await page.screenshot({ path: testInfo.outputPath('filters-brands.png') });
+  await form.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect.poll(() => form.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(clear).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('filters-scrolled.png') });
+  await asus.check();
+  await expect.poll(() => new URL(page.url()).searchParams.get('brand')).toBe('ASUS');
+  await clear.click();
+  await expect(asus).not.toBeChecked();
+  if (mobile) {
+    await summary.click();
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(summary).toBeInViewport();
+  }
+});
