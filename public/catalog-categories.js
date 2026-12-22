@@ -127,6 +127,70 @@
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
   }
 
+  const searchAliases = {
+    laptop: "notebook notebooks laptops laptop لابتوب لاب توب لابات",
+    gpu: "gpu gpus graphics card graphics cards video card vga كارت شاشة كروت الشاشة كرت شاشة",
+    cpu: "cpu cpus processor processors معالج معالجات بروسيسور",
+    motherboard: "motherboard motherboards mainboard mainboards لوحة ام لوحات ام ماذربورد",
+    ram: "ram memory memories رامات رام ذاكرة",
+    storage: "ssd ssds solid state drive solid state drives storage تخزين اس اس دي",
+    hdd: "hdd hdds hard drive hard drives hard disk hard disks هارد هاردات قرص صلب",
+    power: "psu psus power supply power supplies باور سبلاي مزود طاقة",
+    desktop: "desktop desktops pc computers كمبيوتر مكتبي كيسة",
+    monitor: "monitor monitors screen screens display displays شاشة شاشات",
+    printer: "printer printers طابعة طابعات",
+    accessory: "accessory accessories peripherals اكسسوارات ملحقات",
+  };
+
+  function searchWords(value) {
+    return String(value ?? "").replace(/[™®©]/g, "").normalize("NFKD").toLowerCase()
+      .replace(/\p{M}|[™®©ـ]/gu, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16))
+      .replace(/×/g, "x")
+      .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu, " ")
+      .match(/[\p{L}\p{N}]+/gu) || [];
+  }
+
+  function productSearchText(product) {
+    return [...new Set(searchWords([
+      product.title, product.shortName, product.cardTitle, product.description,
+      product.company?.name, product.type, labels[product.type],
+      searchAliases[product.type], product.cardSpecs, product.gpu, product.cpu,
+      product.ram, product.storage, product.display,
+      product.specsRaw ? JSON.stringify(product.specsRaw) : "",
+      product.searchText,
+    ].filter(Boolean).join(" ")))].join(" ");
+  }
+
+  // Accept a single misspelling or adjacent transposition in longer words.
+  // Hardware model numbers must still match exactly.
+  function similarWord(query, word) {
+    if (query.length < 5 || !/^\p{L}+$/u.test(query) || !/^\p{L}+$/u.test(word)) return false;
+    if (Math.abs(query.length - word.length) > 1) return false;
+    let index = 0;
+    while (index < query.length && query[index] === word[index]) index++;
+    const left = query.slice(index), right = word.slice(index);
+    if (query.length === word.length) {
+      return left.slice(1) === right.slice(1) ||
+        (left[0] === right[1] && left[1] === right[0] && left.slice(2) === right.slice(2));
+    }
+    return query.length > word.length ? left.slice(1) === right : left === right.slice(1);
+  }
+
+  function matchesSearch(product, query) {
+    const terms = searchWords(query);
+    if (!terms.length) return true;
+    const words = productSearchText(product).split(" ");
+    const indexed = new Set(words);
+    return terms.every(term => indexed.has(term) || (
+      /^\p{L}+$/u.test(term) && words.some(word =>
+        word === term + "s" || term === word + "s" ||
+        (term.length >= 3 && word.startsWith(term)) || similarWord(term, word)
+      )
+    ));
+  }
+
   // Sort only laptops, without moving other product types or mutating inventory.
   function sortLaptops(products, order = "price-desc") {
     const price = product => {
@@ -143,7 +207,7 @@
     return products.map(product => type(product.type) === "laptop" ? laptops[index++] : product);
   }
 
-  const categories = { sortLaptops, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  const categories = { matchesSearch, productSearchText, sortLaptops, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();

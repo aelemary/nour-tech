@@ -88,43 +88,12 @@ function setupHeaderSearch() {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const search = String(new FormData(form).get("search") || "").trim();
-    const url = new URL(window.location.href);
+    const url = new URL(catalog.url(""), window.location.origin);
 
     if (search) url.searchParams.set("search", search);
     else url.searchParams.delete("search");
     window.location.href = `${url.pathname}${url.search}`;
   });
-}
-
-function productText(product) {
-  return [
-    product.title,
-    product.shortName,
-    product.description,
-    product.company?.name,
-    product.type,
-    catalog.heading(product.type),
-    product.cardSpecs,
-    product.gpu,
-    product.cpu,
-    product.ram,
-    product.storage,
-    product.display,
-    product.specsRaw ? JSON.stringify(product.specsRaw) : "",
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-function includesText(value, search) {
-  if (!search) return true;
-  return String(value || "").toLowerCase().includes(search);
-}
-
-function includesFieldOrProductText(product, fieldValue, search) {
-  if (!search) return true;
-  return includesText(fieldValue, search) || productText(product).includes(search);
 }
 
 function readFilters() {
@@ -157,11 +126,11 @@ function productBrand(product) {
 }
 
 function filterProducts(products, filters) {
-  const search = (filters.search || "").toLowerCase();
+  const search = filters.search || "";
   return products.filter((product) => {
     const type = String(product.type || "").toLowerCase();
     if (!catalog.matchesCategory(type, filters.category)) return false;
-    if (search && !productText(product).includes(search)) return false;
+    if (!catalog.matchesSearch(product, search)) return false;
     if (filters.brands.length && !filters.brands.includes(productBrand(product))) return false;
     if (!matchesPriceRange(product, filters.minPrice, filters.maxPrice)) return false;
     if (!catalog.matchesSpecFacets(product, filters.specs)) return false;

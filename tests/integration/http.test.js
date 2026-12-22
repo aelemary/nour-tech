@@ -272,6 +272,19 @@ test('category facets filter initial HTML and are noindex with a clean canonical
   assert.match(body, /Test Graphics Card/);
   assert.ok(!body.includes('Test Laptop'));
 });
+test('keyword search agrees across API, initial HTML and the browser card index', async () => {
+  for (const query of ['studio intel 16gb', 'notebok studio', 'لاب توب intel', 'graphics card gpu']) {
+    const expected = query.includes('graphics') ? products[1].id : products[0].id;
+    const params = new URLSearchParams({ search: query });
+    const api = await (await get('/api/products?' + params)).json();
+    assert.deepEqual(api.map(p => p.id), [expected], query);
+    const html = await (await get('/en/catalog?' + params)).text();
+    const results = html.split('<div id="category-results"')[1].split('<div id="category-empty"')[0];
+    assert.ok(results.includes(expected), query);
+    const data = JSON.parse(html.match(/id="catalog-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+    assert.deepEqual(data.filter(p => catalog.matchesSearch(p, query)).map(p => p.id), [expected], query);
+  }
+});
 test('empty or invalid facets do not noindex a public category', async () => {
   const response = await get('/category.html?type=laptop&brand=&search=%20&minPrice=no-price');
   assert.equal(response.headers.get('x-robots-tag'), null);

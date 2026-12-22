@@ -1079,6 +1079,7 @@ function productCardData(product) {
     title: product.title,
     ...catalogCardText(product),
     facets: catalog.specFacets(product),
+    searchText: catalog.productSearchText(product),
     views: calculatePublicViews(product.id, product.actualViews),
     price: product.price,
     currency: product.currency,
@@ -1123,22 +1124,7 @@ function mapOrder(record, hydratedItems = []) {
 function filterProducts(products, filters) {
   const normalizedCategory = normalizeProductType(filters.category || filters.type || "");
   return products.filter((product) => {
-    const search = filters.search?.toLowerCase() || "";
-    const companyName = product.company?.name || "";
-    const specsText = product.specsRaw ? JSON.stringify(product.specsRaw).toLowerCase() : "";
-    const matchesSearch =
-      !search ||
-      product.title.toLowerCase().includes(search) ||
-      (product.shortName || "").toLowerCase().includes(search) ||
-      (product.description || "").toLowerCase().includes(search) ||
-      companyName.toLowerCase().includes(search) ||
-      (product.type || "").toLowerCase().includes(search) ||
-      (product.gpu || "").toLowerCase().includes(search) ||
-      (product.cpu || "").toLowerCase().includes(search) ||
-      (product.ram || "").toLowerCase().includes(search) ||
-      (product.storage || "").toLowerCase().includes(search) ||
-      (product.display || "").toLowerCase().includes(search) ||
-      specsText.includes(search);
+    const matchesSearch = catalog.matchesSearch(product, filters.search);
     const matchesCompany = !filters.companyId || product.companyId === filters.companyId;
     const matchesCategory = !normalizedCategory || product.type === normalizedCategory;
     const matchesIds =

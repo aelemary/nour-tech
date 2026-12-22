@@ -53,6 +53,15 @@ test('search, category and brand filters remain interactive', async ({ page }) =
   await expect(page.locator('.product-title a')).toHaveCount(2);
 });
 
+test('header keyword search reaches all categories from a filtered catalog', async ({ page }) => {
+  await page.goto('/en/laptops?brand=Example');
+  await page.locator('#header-search input').fill('card grapihcs');
+  await page.locator('#header-search button').click();
+  await expect(page).toHaveURL(/\/en\/catalog\?search=/);
+  await expect(page.locator('.product-title a')).toHaveCount(1);
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
+});
+
 test('catalog and product content remain readable with JavaScript disabled', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
