@@ -23,11 +23,13 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   await expect(page.locator('.product-card').filter({ has: product }).locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await product.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
+  await expect(page.locator('h1')).toHaveText('Studio 16');
   await expect(page.locator('#product-view-count')).toHaveText('Views · 4,312');
   const price = await page.locator('.detail-price').boundingBox();
   const buy = await page.locator('[data-buy-now]').boundingBox();
-  expect(buy.y - (price.y + price.height)).toBeLessThan(30);
+  expect(buy.y - (price.y + price.height)).toBeLessThan(60);
+  // The price and buttons are on the first screen, phones included.
+  expect(buy.y + buy.height).toBeLessThan(page.viewportSize().height);
   await page.locator('[data-add-cart]').click();
   await expect(page.locator('#cart-count')).toHaveText('1');
   expect(apiRequests).toEqual([]);
@@ -70,9 +72,9 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   await expect(page.locator('.product-title a')).toHaveText('GPU 16');
   await expect(page.locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await page.goto(`${baseURL}/laptop.html?id=${products[0].id}`);
-  await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
+  await expect(page.locator('h1')).toHaveText('Studio 16');
   await expect(page.locator('.detail-price')).toContainText('35,000');
-  await expect(page.locator('.server-specs')).toContainText('Intel Core i7');
+  await expect(page.locator('.detail-specs')).toContainText('Intel Core i7');
   await expect(page.locator('#product-view-count')).toHaveText(/^Views · [\d,]+$/);
   await context.close();
 });
@@ -92,17 +94,57 @@ test('hard drives can be browsed from the full catalog and added to the cart', a
   await expect(page.locator('#cart-count')).toHaveText('1');
 });
 
-test('reduced motion stops autoplay and manual slide controls remain usable', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await expect(page.locator('[data-hero-pause]')).toHaveAttribute('aria-pressed', 'true');
-  await page.clock.install();
-  await page.clock.fastForward(14000);
-  await expect(page.locator('[data-hero-slide]').nth(0)).toBeVisible();
-  await page.locator('[data-hero-dot="1"]').click();
-  await expect(page.locator('[data-hero-slide]').nth(1)).toBeVisible();
-  await expect(page.locator('[data-hero-dot="1"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('h1')).toBeVisible();
+test('phones get a sticky buy bar once the main buttons scroll away', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.goto(`/laptop.html?id=${products[0].id}`);
+  const bar = page.locator('[data-buy-bar]');
+  await expect(bar).toBeHidden();
+  await page.locator('.store-footer').scrollIntoViewIfNeeded();
+  await expect(bar).toBeVisible();
+  await bar.getByRole('button').click();
+  await expect(page.locator('#cart-count')).toHaveText('1');
+});
+
+test('checkout adds delivery to the total and sends the chosen payment', async ({ page }) => {
+  let sent;
+  await page.route('**/api/orders', route => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 201, json: { id: 'fixture-12345678', phone: '01012345678', email: '', paymentMethod: 'instapay' } });
+  });
+  await page.goto(`/laptop.html?id=${products[0].id}`);
+  await page.locator('[data-buy-now]').click();
+  await expect(page.locator('#checkout-total')).toHaveText('EGP 35,000');
+  await page.getByLabel('Governorate').selectOption('Alexandria');
+  await expect(page.locator('#checkout-delivery')).toHaveText('EGP 200');
+  await expect(page.locator('#checkout-submit-total')).toHaveText('EGP 35,200');
+  await page.getByLabel('Full name').fill('Fixture Customer');
+  await page.getByLabel('Phone / WhatsApp').fill('123');
+  await page.getByLabel('Delivery address').fill('Street 1');
+  await page.getByText('InstaPay', { exact: true }).last().click();
+  await page.locator('#checkout-submit').click();
+  await expect(page.locator('#phone-error')).toBeVisible();
+  expect(sent).toBeUndefined();
+  await page.getByLabel('Phone / WhatsApp').fill('01012345678');
+  await page.locator('#checkout-submit').click();
+  await expect(page.locator('#checkout-success')).toBeVisible();
+  expect(sent).toMatchObject({ governorate: 'Alexandria', paymentMethod: 'instapay' });
+  await expect(page.locator('#success-total')).toHaveText('EGP 35,200');
+});
+
+test('a search with no match offers WhatsApp and other products', async ({ page }) => {
+  await page.goto('/en/catalog?search=mouse');
+  await expect(page.locator('#category-empty')).toContainText('mouse');
+  await expect(page.locator('#category-empty .product-card').first()).toBeVisible();
+  await expect(page.locator('#category-empty [data-whatsapp-link]')).toHaveAttribute('href', /wa\.me.*mouse/);
+});
+
+test('cart quantities change with the stepper', async ({ page }) => {
+  await page.addInitScript(id => localStorage.setItem('nourtech-cart', JSON.stringify([{ id, quantity: 1 }])), products[0].id);
+  await page.goto('/cart.html');
+  await page.locator('[data-step="1"]').click();
+  await expect(page.locator('.stepper output')).toHaveText('2');
+  await expect(page.locator('#cart-total')).toHaveText('EGP 70,000');
+  await expect(page.locator('#cart-count')).toHaveText('2');
 });
 
 test('responsive home and Arabic mode do not overflow and guide answers expand', async ({ page }, testInfo) => {

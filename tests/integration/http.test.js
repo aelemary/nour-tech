@@ -18,6 +18,7 @@ const offsets = [];
 const recordedVisitors = new Map();
 const viewRequests = [];
 let databaseCalls = 0;
+let accounts = [];
 // Only the server's database transport is replaced; requests exercise real HTTP routes.
 global.fetch = async (url, options) => {
   databaseCalls++;
@@ -28,6 +29,14 @@ global.fetch = async (url, options) => {
   if(request.pathname==='/rest/v1/rpc/nt_store_record'){
     analyticsEvents.push(JSON.parse(options.body));
     return new Response(null,{status:204});
+  }
+  if (request.pathname === '/rest/v1/users') {
+    const matches = accounts.filter(user => ['id', 'username', 'hashed_password'].every(key => !params.has(key) || params.get(key) === 'eq.' + user[key]));
+    if (options.method === 'GET') return Response.json(matches);
+    const body = JSON.parse(options.body);
+    if (options.method === 'PATCH') { matches.forEach(user => Object.assign(user, body)); return new Response(null, { status: 204 }); }
+    accounts.push({ id: 'account-' + accounts.length, ...body });
+    return Response.json([accounts.at(-1)], { status: 201 });
   }
   if (request.pathname === '/rest/v1/nt_preview_reviews') return Response.json([]);
   if (request.pathname === '/rest/v1/rpc/record_product_view') {
@@ -119,7 +128,7 @@ for (const [method, path] of [
   ['POST', 'companies'], ['DELETE', 'companies/fixture'],
   ['GET', 'reviews/pending'], ['PATCH', 'reviews/' + productId],
   ['PATCH', 'orders/fixture'], ['GET', 'users'], ['DELETE', 'users/fixture'],
-  ['PUT', 'contact'], ['POST', 'uploads'],
+  ['PUT', 'contact'], ['POST', 'uploads'], ['POST', 'users/fixture/reset-link'],
 ]) {
   test(method + ' ' + path + ' requires a session', async () => {
     await assertDenied(method, path, {}, 401, 'Unauthorized');
@@ -220,7 +229,6 @@ test('home and category expose product names and links without JavaScript', asyn
     assert.match(html, />Studio 16<\/a><\/h3>/);
     assert.match(html, />Intel Core i7 · 16 GB · 1 TB SSD<\/p>/);
     assert.match(html, /Test Laptop &amp; Studio/);
-    assert.match(html, /id="catalog-data"/);
   }
 });
 
@@ -248,13 +256,11 @@ test('admin can publish storage and RAM to the catalog, detail pages, and mercha
       assert.ok(category.includes(`href="${catalog.url(listing.type)}" aria-current="page"`));
       const detail = await (await get(`/laptop.html?id=${listing.id}`)).text();
       assert.ok(detail.includes(`href="${catalog.url(listing.type)}"`));
-      assert.match(detail, /<dt>Capacity<\/dt><dd>/);
+      assert.match(detail, /<dt>Capacity<\/dt><dd dir="auto">/);
     }
-    const home = await (await get('/')).text();
     const sitemap = await (await get('/sitemap.xml')).text();
     const feed = await (await get('/merchant-feed.xml')).text();
     for (const listing of listings) {
-      assert.ok(home.includes(listing.title));
       assert.ok(sitemap.includes(`${catalog.url(listing.type)}</loc>`));
       assert.ok(feed.includes(`<g:id>${listing.id}</g:id>`));
     }
@@ -296,9 +302,11 @@ test('product HTML, canonical, schema and EGP price agree', async () => {
   const response = await get(`/laptop.html?id=${products[0].id}&tracking=example`);
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /<h1 class="detail-title">Test Laptop &amp; Studio<\/h1>/);
+  assert.match(html, /<h1 class="detail-title">Studio 16<\/h1>/);
   assert.ok(!html.includes('Back to Inventory'));
-  assert.match(html, /detail-price[^<]*<\/p><a class="btn btn-primary" href="\/contact.html">Ask about this product/);
+  assert.match(html, /<strong>Test Laptop &amp; Studio<\/strong>/);
+  assert.match(html, /detail-price">EGP[^<]*35,000<\/p>/);
+  assert.match(html, /Cash on delivery or InstaPay/);
   const data = JSON.parse(html.match(/id="product-structured-data" type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(data['@graph'][0].offers.price, 35000);
   assert.equal(data['@graph'][1]['@type'], 'BreadcrumbList');
@@ -413,4 +421,66 @@ test('analytics stays private and rejects fabricated checkout completions',async
   assert.match(analyticsEvents[0].v,/^[a-f0-9]{64}$/);
   assert.equal((await send('view',{product:products[0].id})).status,204);
   assert.equal(analyticsEvents[1].p,products[0].id);
+});
+
+test('orders need a real governorate, payment method, Egyptian mobile and stock',async()=>{
+  const order={items:[{productId:products[0].id}],customerName:'Fixture',phone:'01012345678',address:'Street 1',governorate:'Cairo',paymentMethod:'cod'};
+  const send=async changes=>{
+    const response=await get('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...order,...changes})});
+    return [response.status,(await response.json()).error];
+  };
+  assert.deepEqual(await send({governorate:'Elsewhere'}),[400,'Choose your governorate']);
+  assert.deepEqual(await send({paymentMethod:'card'}),[400,'Choose how you want to pay']);
+  assert.equal((await send({phone:'123'}))[0],400);
+  assert.equal((await send({email:'not-an-email'}))[0],400);
+  rows=products.map(p=>p.id===products[0].id?{...p,specs_raw:{...p.specs_raw,manual:{Availability:'Out of stock'}}}:p);
+  try{
+    const [status,error]=await send({});
+    assert.equal(status,409);
+    assert.match(error,/out of stock/);
+    const html=await (await get('/laptop.html?id='+products[0].id)).text();
+    assert.ok(!html.includes('data-buy-now'));
+    assert.match(html,/schema.org\/OutOfStock/);
+  }finally{rows=products}
+});
+test('header suggestions search the whole catalog',async()=>{
+  const {items}=await (await get('/api/suggest?q=graphics')).json();
+  assert.deepEqual(items.map(item=>item.title),['GPU 16']);
+  assert.match(items[0].url,/^\/en\/product\//);
+  assert.deepEqual(await (await get('/api/suggest?q=g')).json(),{total:0,items:[]});
+});
+test('a password reset link cannot be forged or used as a session',async()=>{
+  const send=body=>get('/api/auth/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const body=Buffer.from(JSON.stringify({sub:'user',stamp:'x',exp:Date.now()/1000+60})).toString('base64url');
+  for(const token of ['',body,body+'.wrong',body+'.'+createHmac('sha256','test-only').update(body).digest('base64url')])
+    assert.equal((await send({token,password:'long enough'})).status,400);
+});
+test('every page gets the shared header and footer',async()=>{
+  for(const path of ['/','/ar','/en/laptops','/cart.html','/checkout.html','/contact.html','/shipping-returns.html','/login.html','/signup.html','/forgot-password.html','/reset-password.html','/account.html']){
+    const html=await (await get(path)).text();
+    assert.equal(html.split('id="header-search"').length,2,path);
+    assert.equal(html.split('class="store-footer"').length,2,path);
+    assert.ok(!html.includes('<!-- site-')&&!html.includes('<!-- home-'),path);
+  }
+});
+
+test('passwords are salted, and older accounts are upgraded when they sign in',async()=>{
+  const send=async(action,body)=>(await get('/api/auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).status;
+  const legacy=createHash('sha256').update('old password').digest('hex');
+  accounts=[{id:'old',username:'olduser',hashed_password:legacy,admin:false}];
+  try{
+    assert.equal(await send('login',{username:'olduser',password:'wrong'}),401);
+    assert.equal(accounts[0].hashed_password,legacy);
+    assert.equal(await send('login',{username:'OldUser',password:legacy}),401);
+    assert.equal(await send('login',{username:'OldUser',password:'old password'}),200);
+    const upgraded=accounts[0].hashed_password;
+    assert.match(upgraded,/^s1\$[\w-]{59}$/);
+    assert.equal(await send('login',{username:'olduser',password:'old password'}),200);
+    assert.equal(accounts[0].hashed_password,upgraded);
+    assert.equal(await send('login',{username:'olduser',password:'wrong'}),401);
+    assert.equal(await send('login',{username:'nobody',password:'old password'}),401);
+    for(const username of ['01012345678','fixture@example.com'])assert.equal(await send('signup',{username,password:'same password'}),201);
+    assert.notEqual(accounts[1].hashed_password,accounts[2].hashed_password);
+    assert.equal(await send('login',{username:'+20 1012345678',password:'same password'}),200);
+  }finally{accounts=[]}
 });

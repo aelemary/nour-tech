@@ -30,14 +30,6 @@ function setYear() {
   }
 }
 
-function updateCartCount() {
-  if (!window.Cart) return;
-  const badge = document.getElementById("cart-count");
-  if (badge) {
-    badge.textContent = window.Cart.count();
-  }
-}
-
 function showStatus(message, type = "success") {
   const container = document.getElementById("contact-status");
   if (!container) return;
@@ -53,7 +45,7 @@ function showStatus(message, type = "success") {
 function renderContactDetails(contact) {
   document.querySelectorAll("[data-contact-field]").forEach((node) => {
     const field = node.getAttribute("data-contact-field");
-    node.textContent = contact[field] || "—";
+    if (contact[field]) node.textContent = contact[field];
   });
   const availability = Array.isArray(contact.availability) ? contact.availability : [];
   const list = document.getElementById("contact-availability");
@@ -164,7 +156,6 @@ document.addEventListener("app:user", (event) => {
 
 document.addEventListener("DOMContentLoaded", () => {
   setYear();
-  updateCartCount();
   loadContact();
   const form = document.getElementById("contact-form");
   if (form) {

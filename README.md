@@ -33,14 +33,19 @@ Do not commit `.env` files or service-role keys. If a service key is exposed, ro
 
 Products are stored in one `products` table and differentiated by `type`. Shared listing fields live directly on the product, while flexible manual, Icecat, and imported specifications live in `specs_raw` as JSONB. Brands, users, contact details, orders, and order items use their own tables.
 
-The storefront displays prices in EGP. Orders retain the product title and unit price when submitted. Apply [the order history migration](migrations/20261206_preserve_order_items_on_product_removal.sql) to the active Supabase database before deploying the listing removal change. It backfills historical titles and lets a product be removed without deleting its order items.
+The storefront displays prices in EGP. Set a product to **Out of stock** in the admin listing editor to keep its page but stop orders; the status is stored in `specs_raw.manual.Availability` and also feeds Google Merchant Center.
+
+Apply [the delivery choices migration](migrations/20261223_add_order_delivery_choices.sql) to store each order's governorate, delivery fee and payment method in their own columns. Until it is applied, the payment method and fee are saved in the order notes. Delivery fees and payment methods are set in `public/shop-config.js`.
+
+The homepage and default catalog order rank products by units sold, then recorded visits, then price. Orders retain the product title and unit price when submitted. Apply [the order history migration](migrations/20261206_preserve_order_items_on_product_removal.sql) to the active Supabase database before deploying the listing removal change. It backfills historical titles and lets a product be removed without deleting its order items.
 
 Apply [the product views migration](migrations/20261206200000_add_product_views.sql) to enable view tracking. A visible product page counts at most once per browser cookie per 24 hours, excluding signed-in admins. The public Views number combines a fixed per-product starting value of 1,000 to 5,000 and seven times the recorded count. The tiles, product pages, and product meta descriptions use the same calculation. The admin dashboard displays the recorded total.
 
 ## Development
 
 - API endpoints live under `/api`.
-- Static pages and browser scripts live under `public/`.
+- Static pages and browser scripts live under `public/`. The shared header and footer live in `lib/shell.js` and are inserted by the server.
+- Storefront styles live in `public/shop.css`, built on one set of colours and sizes at the top of the file. The admin dashboard uses `styles.css` and `admin.css`.
 - Admin routes are enforced by the server, not only hidden in the interface.
 - The legacy `data/data.json` file is not used by the runtime.
 - Run `npm test` for unit and HTTP integration tests. Fixtures replace database access; tests do not load `.env` or use production data.

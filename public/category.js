@@ -1,100 +1,8 @@
-const API_BASE = "/api";
-
 const state = {
   products: [],
-  companies: [],
 };
 
 const catalog = window.NourCatalog;
-
-function escapeHtml(value = "") {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function setMetaContent(selector, content) {
-  const element = document.querySelector(selector);
-  if (element) element.setAttribute("content", content);
-}
-
-function updateCategorySeo(filters) {
-  if(document.documentElement.dataset.locale) return;
-  const category = filters.category;
-  const { title, description } = catalog.page(category);
-  const canonicalUrl = new URL(catalog.url(category), "https://nourtecheg.com");
-  const hasFacet = Boolean(filters.search || filters.brands.length || filters.specs.length || filters.minPrice || filters.maxPrice);
-  const emptyCategory = category && !state.products.some((product) => catalog.matchesCategory(product.type, category));
-  document.title = title;
-  setMetaContent('meta[name="description"]', description);
-  setMetaContent('meta[property="og:title"]', document.title);
-  setMetaContent('meta[property="og:description"]', description);
-  setMetaContent('meta[property="og:url"]', canonicalUrl.href);
-  let canonical = document.querySelector('link[rel="canonical"]');
-  if (!canonical) {
-    canonical = document.createElement("link");
-    canonical.rel = "canonical";
-    document.head.appendChild(canonical);
-  }
-  canonical.href = canonicalUrl.href;
-  let robots = document.querySelector('meta[name="robots"]');
-  if (hasFacet || emptyCategory) {
-    if (!robots) {
-      robots = document.createElement("meta");
-      robots.name = "robots";
-      document.head.appendChild(robots);
-    }
-    robots.content = "noindex, follow";
-  } else if (robots) {
-    robots.content = "index, follow, max-image-preview:large";
-  }
-}
-
-async function fetchJSON(url, options = {}) {
-  const res = await fetch(url, { credentials: "include", ...options });
-  if (!res.ok) {
-    const text = await res.text();
-    let message = text;
-    try {
-      const data = JSON.parse(text);
-      if (data && data.error) message = data.error;
-    } catch (error) {
-      // ignore parse errors
-    }
-    const err = new Error(message || `Request failed with status ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
-
-function setYear() {
-  const yearEl = document.getElementById("year");
-  if (yearEl) yearEl.textContent = new Date().getFullYear();
-}
-
-function updateCartCount() {
-  if (!window.Cart) return;
-  const badge = document.getElementById("cart-count");
-  if (badge) badge.textContent = window.Cart.count();
-}
-
-function setupHeaderSearch() {
-  const form = document.getElementById("header-search");
-  if (!form) return;
-  form.dataset.searchBound = "true";
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const search = String(new FormData(form).get("search") || "").trim();
-    const url = new URL(catalog.url(""), window.location.origin);
-
-    if (search) url.searchParams.set("search", search);
-    else url.searchParams.delete("search");
-    window.location.href = `${url.pathname}${url.search}`;
-  });
-}
 
 function readFilters() {
   const params = new URLSearchParams(window.location.search);
@@ -108,7 +16,7 @@ function readFilters() {
     search: String(params.get("search") || "").trim(),
     brands: params.getAll("brand").map((brand) => brand.trim()).filter(Boolean),
     specs: params.getAll("spec"),
-    sort: params.get("sort") === "price-asc" ? "price-asc" : "price-desc",
+    sort: catalog.sorts.includes(params.get("sort")) ? params.get("sort") : document.getElementById("catalog-sort").dataset.defaultSort,
     minPrice: price("minPrice"),
     maxPrice: price("maxPrice"),
   };
@@ -138,21 +46,10 @@ function filterProducts(products, filters) {
   });
 }
 
-function formatPrice(price, currency = "EGP") {
-  if (price == null || !Number.isFinite(Number(price)) || Number(price) < 0) return "Contact for price";
-  return new Intl.NumberFormat("en-EG", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(Number(price));
-}
+const formatPrice = (price) => `EGP ${Number(price).toLocaleString("en-US")}`;
 
 function categoryPriceBounds(filters) {
-  const prices = state.products
-    .filter((product) => catalog.matchesCategory(product.type, filters.category))
-    .map((product) => Number(product.price))
-    .filter(Number.isFinite);
+  const prices = candidates(filters).map((product) => Number(product.price)).filter((price) => price > 0);
   const lowest = prices.length ? Math.floor(Math.min(...prices) / 5000) * 5000 : 0;
   const highest = prices.length ? Math.ceil(Math.max(...prices) / 5000) * 5000 : 200000;
   return { minimum: Math.max(lowest, 0), maximum: Math.max(highest, 5000) };
@@ -182,19 +79,6 @@ function updatePriceRangeDisplay() {
   if (maxValue) maxValue.textContent = high >= maximum ? "Any price" : formatPrice(high);
 }
 
-// Self-hosted manufacturer marks. Aliases retain their original catalog names.
-const brandLogos = new Map([
-  ["acer", "acer.svg"], ["adata", "adata.webp"], ["addlink", "addlink.webp"],
-  ["amd", "amd.svg"], ["amd radeon", "amd.svg"], ["apacer", "apacer.webp"],
-  ["asus", "asus.svg"], ["crucial", "crucial.webp"], ["dell", "dell.svg"],
-  ["hiksemi", "hiksemi.webp"], ["hp", "hp.svg"], ["intel", "intel.svg"],
-  ["kingston", "kingstontechnology.svg"], ["kingston technology", "kingstontechnology.svg"],
-  ["lenovo", "lenovo.svg"], ["lexar", "lexar.webp"], ["msi", "msi.svg"],
-  ["nvidia", "nvidia.svg"], ["nvidia geforce", "nvidia.svg"], ["ramos", "ramos.webp"],
-  ["razer", "razer.svg"], ["samsung", "samsung.svg"], ["sandisk", "sandisk.webp"],
-  ["timetec", "timetec.webp"], ["transcend", "transcend.webp"], ["twinmos", "twinmos.webp"],
-  ["western digital", "westerndigital.webp"], ["wd", "westerndigital.webp"],
-]);
 const wordmarkBrands = new Set([
   "acer", "adata", "amd", "apacer", "asus", "crucial", "dell", "hiksemi", "hp",
   "intel", "lenovo", "lexar", "ramos", "samsung", "sandisk", "transcend",
@@ -220,7 +104,7 @@ function populateBrandFilters(products, filters) {
     text.className = "brand-option-name";
     text.textContent = brand;
     const key = brand.trim().toLowerCase();
-    const logo = brandLogos.get(key);
+    const logo = catalog.brandLogo(brand);
     if (logo) {
       const image = document.createElement("img");
       image.className = "brand-option-logo";
@@ -313,18 +197,22 @@ function updateFilterUrl(updates = {}, brands = [], specs = []) {
 function setupFilters() {
   const form = document.getElementById("catalog-filters");
   if (!form) return;
-  const sort = document.getElementById("laptop-sort");
-  if (sort && readFilters().category === "laptop") {
-    sort.closest("label").hidden = false;
-    sort.value = readFilters().sort;
-    sort.addEventListener("change", () => {
-      const url = new URL(window.location.href);
-      if (sort.value === "price-asc") url.searchParams.set("sort", "price-asc");
-      else url.searchParams.delete("sort");
-      window.history.replaceState({}, "", url.pathname + url.search);
-      renderProducts();
-    });
-  }
+  const sort = document.getElementById("catalog-sort");
+  sort.value = readFilters().sort;
+  sort.addEventListener("change", () => {
+    const url = new URL(window.location.href);
+    if (sort.value === sort.dataset.defaultSort) url.searchParams.delete("sort");
+    else url.searchParams.set("sort", sort.value);
+    window.history.replaceState({}, "", url.pathname + url.search);
+    visible = PAGE_SIZE;
+    renderProducts();
+  });
+  document.getElementById("show-more").addEventListener("click", () => {
+    const first = visible;
+    visible += PAGE_SIZE;
+    renderProducts();
+    document.querySelectorAll("#category-results .product-title a")[first]?.focus({ preventScroll: true });
+  });
   const minRange = document.getElementById("filter-price-min");
   const maxRange = document.getElementById("filter-price-max");
   [minRange, maxRange].filter(Boolean).forEach((range) => {
@@ -351,91 +239,78 @@ function setupFilters() {
       vram: "",
     }, brands, Array.from(form.querySelectorAll('input[name="spec"]:checked'), input => input.value));
     const filters = readFilters();
-    updateCategorySeo(filters);
     syncFilterControls(filters);
+    visible = PAGE_SIZE;
     renderProducts();
   });
   document.getElementById("clear-filters")?.addEventListener("click", () => {
     updateFilterUrl({ minPrice: "", maxPrice: "", price: "", cpu: "", laptopGpu: "", ram: "", gpuFamily: "", vram: "" });
     const filters = readFilters();
-    updateCategorySeo(filters);
-    populateBrandFilters(state.products.filter((product) => catalog.matchesCategory(product.type, filters.category)), filters);
-    populateSpecFilters(state.products.filter(product => catalog.matchesCategory(product.type, filters.category)), filters);
+    populateBrandFilters(candidates(filters), filters);
+    populateSpecFilters(candidates(filters), filters);
     syncFilterControls(filters);
     renderProducts();
   });
 }
 
-function createProductCard(product) {
-  const card = document.createElement("article");
-  card.className = "product-card";
-  const typeLabel = catalog.heading(product.type);
-  const brandLabel = product.company?.name || "Unassigned";
-  const image = product.images?.[0] || "/data/nourtechsmall.png";
-  const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
-  const cardTitle = product.cardTitle || product.title;
-  const priceLabel = Number(product.price) > 0 ? formatPrice(product.price, product.currency) : "Contact for price";
-  card.innerHTML = `
-    <div class="product-media">
-      <img src="${escapeHtml(tileImage)}" loading="lazy" decoding="async" alt="${escapeHtml(product.title)}" />
-    </div>
-    <div class="product-body">
-      <span class="product-category">${escapeHtml(brandLabel)} • ${escapeHtml(typeLabel)}</span>
-      <h3 class="product-title"><a href="${catalog.productPath(product)}">${escapeHtml(cardTitle)}</a></h3>
-      ${product.cardSpecs ? `<p class="product-summary" dir="auto">${escapeHtml(product.cardSpecs)}</p>` : ""}
-      <strong class="product-price">${escapeHtml(priceLabel)}</strong>
-      ${Number.isSafeInteger(product.views) ? `<span class="product-card-views">Views · ${product.views.toLocaleString("en-EG")}</span>` : ""}
-      <span class="product-card-action">View product</span>
-    </div>
-  `;
-  window.NourImages?.setTileImage(card.querySelector("img"), image);
-  window.ntCard?.(card, product);
-  return card;
+// Products in this category that match the search, before any filter is applied.
+function candidates(filters) {
+  return state.products.filter((product) => catalog.matchesCategory(product.type, filters.category) && catalog.matchesSearch(product, filters.search));
 }
+
+const PAGE_SIZE = 24;
+let visible = PAGE_SIZE;
+const arabic = document.documentElement.dir === "rtl";
+const tr = (en, ar) => (arabic ? ar : en);
+const cards = (products) => products.map((product) => window.NourCard.render(product, arabic ? "ar" : "en")).join("");
 
 function updateHead(filters, count) {
-  const title = document.getElementById("category-title");
-  const subtitle = document.getElementById("category-subtitle");
-  const resultCount = document.getElementById("result-count");
-  const resultContext = document.getElementById("result-context");
-  if (title && !document.documentElement.dataset.locale) title.textContent = catalog.page(filters.category).heading;
-  if (subtitle && !document.documentElement.dataset.locale) {
-    subtitle.textContent = filters.category === "laptop"
-      ? "Compare genuine laptops for gaming, work, study, and everyday performance."
-      : filters.category === "gpu"
-        ? "Compare GPUs for gaming, streaming, editing, and creative work."
-        : "Compare brands, specifications, and prices in EGP.";
+  if (filters.search) {
+    const title = document.getElementById("category-title");
+    title.dataset.i18nIgnore = "";
+    title.textContent = tr(`Results for “${filters.search}”`, `نتايج البحث عن “${filters.search}”`);
+    document.getElementById("category-subtitle").hidden = true;
   }
-  if (resultCount) resultCount.textContent = `${count} product${count === 1 ? "" : "s"}`;
   const activeFilters = filters.brands.length + filters.specs.length + [filters.minPrice, filters.maxPrice].filter(Boolean).length;
-  if (resultContext) {
-    resultContext.textContent = [
-      filters.search ? `Search: "${filters.search}"` : "",
-      activeFilters ? `${activeFilters} filter${activeFilters === 1 ? "" : "s"} applied` : "",
-    ].filter(Boolean).join(" • ");
-  }
-  const filterCount = document.getElementById("active-filter-count");
-  if (filterCount) filterCount.textContent = activeFilters ? `${activeFilters} active` : "All products";
-  updateCategorySeo(filters);
+  document.getElementById("result-count").textContent = `${count} product${count === 1 ? "" : "s"}`;
+  document.getElementById("result-context").textContent = activeFilters ? `${activeFilters} filter${activeFilters === 1 ? "" : "s"} applied` : "";
+  document.getElementById("active-filter-count").textContent = activeFilters ? `${activeFilters} active` : "";
+  document.getElementById("clear-filters").disabled = !activeFilters;
 }
 
-function renderProducts(trackSearch=false) {
+// A search or filter with no match still offers a way forward.
+function renderEmpty(filters) {
+  const empty = document.getElementById("category-empty");
+  const { esc } = window.NourCard;
+  const nothingFound = !candidates(filters).length;
+  const others = catalog.sortProducts(state.products).slice(0, 4);
+  empty.dataset.i18nIgnore = "";
+  empty.innerHTML = nothingFound && filters.search
+    ? `<strong>${tr(`We don’t have a match for “${esc(filters.search)}”`, `ملقيناش حاجة باسم “${esc(filters.search)}”`)}</strong>
+      <p>${tr("Try a shorter name or a model number, or ask us to check for you.", "جرّب اسم أقصر أو رقم الموديل، أو كلمنا ندوّر لك.")}</p>
+      <div class="btn-row"><a class="btn btn-primary" href="/contact.html" data-whatsapp-link data-whatsapp-text="${esc(tr(`Hello, do you have: ${filters.search}`, `السلام عليكم، عندكم: ${filters.search}`))}" target="_blank" rel="noopener noreferrer">${tr("Ask on WhatsApp", "اسأل على واتساب")}</a><a class="btn btn-outline" href="${catalog.url("")}">${tr("Browse all products", "شوف كل المنتجات")}</a></div>
+      ${others.length ? `<h3>${tr("You could look at these", "ممكن يعجبك")}</h3><div class="catalog-grid category-results-grid">${cards(others)}</div>` : ""}`
+    : `<strong>${tr("Nothing fits all of these filters", "مفيش منتج يطابق كل الفلاتر دي")}</strong><p>${tr("Remove one filter, or clear them all.", "شيل فلتر، أو امسحهم كلهم.")}</p>`;
+  window.NourContact?.apply(empty);
+}
+
+function renderProducts(trackSearch = false) {
   const results = document.getElementById("category-results");
   const empty = document.getElementById("category-empty");
-  if (!results) return;
+  const more = document.getElementById("show-more");
   const filters = readFilters();
-  const filtered = catalog.sortLaptops(filterProducts(state.products, filters), filters.category === "laptop" ? filters.sort : undefined);
-  results.innerHTML = "";
-  if (!filtered.length) {
-    if (empty) empty.hidden = false;
-  } else {
-    if (empty) empty.hidden = true;
-    const fragment = document.createDocumentFragment();
-    filtered.forEach((product) => fragment.appendChild(createProductCard(product)));
-    results.appendChild(fragment);
-  }
+  const filtered = catalog.sortProducts(filterProducts(state.products, filters), filters.sort);
+  results.innerHTML = cards(filtered.slice(0, visible));
+  results.hidden = !filtered.length;
+  empty.hidden = filtered.length > 0;
+  if (!filtered.length) renderEmpty(filters);
+  const left = filtered.length - visible;
+  more.hidden = left <= 0;
+  more.dataset.i18nIgnore = "";
+  more.textContent = tr(`Show ${Math.min(left, PAGE_SIZE)} more`, `اعرض ${Math.min(left, PAGE_SIZE)} كمان`);
   updateHead(filters, filtered.length);
-  if(trackSearch===true) window.ntStats?.search(filters.search,filtered.length);
+  window.NourCompare?.refresh();
+  if (trackSearch === true) window.ntStats?.search(filters.search, filtered.length);
 }
 
 function applyInitialParams() {
@@ -446,27 +321,24 @@ function applyInitialParams() {
 }
 
 async function init() {
-  setYear();
-  updateCartCount();
-  setupHeaderSearch();
   const filterDisclosure = document.querySelector(".filter-disclosure");
   if (filterDisclosure) {
-    const mobile = window.matchMedia("(max-width: 760px)");
+    const mobile = window.matchMedia("(max-width: 860px)");
     const setFilterLayout = () => { filterDisclosure.open = !mobile.matches; };
     setFilterLayout();
     mobile.addEventListener("change", setFilterLayout);
   }
   try {
     const initial = document.getElementById("catalog-data");
-    const products = initial ? JSON.parse(initial.textContent) : await fetchJSON(`${API_BASE}/products?view=card`);
+    const products = initial ? JSON.parse(initial.textContent) : [];
     state.products = (products || []).filter((product) => catalog.type(product.type));
     applyInitialParams();
     const filters = readFilters();
     populateBrandFilters(
-      state.products.filter((product) => catalog.matchesCategory(product.type, filters.category)),
+      candidates(filters),
       filters
     );
-    populateSpecFilters(state.products.filter(product => catalog.matchesCategory(product.type, filters.category)), filters);
+    populateSpecFilters(candidates(filters), filters);
     syncFilterControls(filters);
     setupFilters();
     renderProducts(true);

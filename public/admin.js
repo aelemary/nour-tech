@@ -135,7 +135,7 @@ function formatManualSpecs(specsRaw) {
   const manual = specsRaw.manual;
   if (!manual || typeof manual !== "object" || Array.isArray(manual)) return "";
   return Object.entries(manual)
-    .filter(([key, value]) => key && value != null && String(value).trim() !== "")
+    .filter(([key, value]) => key && key !== "Availability" && value != null && String(value).trim() !== "")
     .map(([key, value]) => `${key}: ${String(value).trim()}`)
     .join(", ");
 }
@@ -289,6 +289,7 @@ function startEditingProduct(productId) {
   if (manualSpecsTextarea) {
     manualSpecsTextarea.value = formatManualSpecs(product.specsRaw);
   }
+  form.elements.availability.value = product.available === false ? "Out of stock" : "In stock";
   const imagesTextarea = form.querySelector('textarea[name="images"]');
   imagesTextarea.value = (product.images || []).join("\n");
   renderImagePreview(product.images || []);
@@ -453,6 +454,8 @@ function renderOrders(orders) {
         return `<div class="admin-order-item"><span>${escapeHtml(title)}${product ? "" : '<small>Listing removed</small>'}</span><small>${escapeHtml(quantity)} × ${escapeHtml(formatCurrency(unitPrice))}</small><strong>${escapeHtml(formatCurrency(lineTotal))}</strong></div>`;
       })
       .join("");
+    if (Number.isFinite(order.deliveryFee)) orderTotal += order.deliveryFee;
+    const payment = { cod: "Cash on delivery", instapay: "InstaPay" }[order.paymentMethod];
     const statusLabel = getStatusLabel(order.status);
     const card = document.createElement("article");
     card.className = "admin-order-card";
@@ -469,6 +472,8 @@ function renderOrders(orders) {
         <div><span>Customer</span><strong>${escapeHtml(order.customerName || "—")}</strong><small>${order.userId ? "Account customer" : "Guest checkout"}</small></div>
         <div><span>Phone / WhatsApp</span><strong>${escapeHtml(order.phone || "—")}</strong><small>Email: ${escapeHtml(order.email || "—")}</small></div>
         <div class="admin-order-address"><span>Delivery address</span><strong>${escapeHtml(order.address || "—")}</strong></div>
+        ${payment ? `<div><span>Payment</span><strong>${payment}</strong></div>` : ""}
+        ${Number.isFinite(order.deliveryFee) ? `<div><span>Delivery fee</span><strong>${escapeHtml(formatCurrency(order.deliveryFee))}</strong></div>` : ""}
         ${order.notes ? `<div class="admin-order-notes"><span>Customer notes</span><strong>${escapeHtml(order.notes)}</strong></div>` : ""}
       </div>
       <section class="admin-order-items">
@@ -566,7 +571,11 @@ function renderCatalog() {
       </div>
       </td>
     `;
-      if (photos) window.NourImages.setTileImage(row.querySelector("img"), product.images[0]);
+      if (photos) {
+        const photo = row.querySelector("img");
+        photo.addEventListener("error", () => { photo.src = product.images[0]; }, { once: true });
+        photo.src = window.NourCard.thumbnail(product.images[0]);
+      }
       fragment.appendChild(row);
     });
   tbody.appendChild(fragment);
@@ -622,12 +631,32 @@ function renderUsersList(search = state.userSearch || "") {
           button.dataset.deleteUser = user.id;
           button.textContent = isCurrent ? "Deactivate (logout first)" : "Remove";
           button.disabled = isCurrent;
-          actionsCell.appendChild(button);
+          const reset = document.createElement("button");
+          reset.className = "admin-button";
+          reset.type = "button";
+          reset.textContent = "Copy reset link";
+          reset.title = "Send this to the customer on the phone number in their account";
+          reset.addEventListener("click", () => copyResetLink(user));
+          actionsCell.append(reset, " ", button);
         }
       }
       fragment.appendChild(row);
     });
   tbody.appendChild(fragment);
+}
+
+async function copyResetLink(user) {
+  try {
+    const { url } = await fetchJSON(`${API_BASE}/users/${encodeURIComponent(user.id)}/reset-link`, { method: "POST" });
+    try {
+      await navigator.clipboard.writeText(url);
+      showStatus("users-status", `Reset link copied for ${user.username}. It works once and expires in one hour.`);
+    } catch {
+      window.prompt("Copy this reset link. It works once and expires in one hour.", url);
+    }
+  } catch (error) {
+    showStatus("users-status", error.message || "Could not create a reset link.", "error");
+  }
 }
 
 async function deleteCompany(companyId) {
@@ -992,6 +1021,8 @@ async function handleProductSubmit(event) {
     for (const key of Object.keys(payload)) {
       if (key === "category" || !changed(key)) delete payload[key];
     }
+    // Specs and stock are saved together, so editing one never resets the other.
+    if (payload.manualSpecs !== undefined) payload.availability = form.elements.availability.value;
     if (!Object.keys(payload).length) {
       showStatus("product-status","No changes to save.");
       return;

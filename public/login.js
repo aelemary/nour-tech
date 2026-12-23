@@ -1,3 +1,9 @@
+// Only return to a page on this site.
+function returnPath() {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  return /^\/(?![\/\\])/.test(next) ? next : "/";
+}
+
 function setYear() {
   const yearEl = document.getElementById("year");
   if (yearEl) {
@@ -7,8 +13,8 @@ function setYear() {
 
 function showStatus(message, type = "info") {
   const container = document.getElementById("login-status");
-  if (!container) return;
-  container.innerHTML = `<div class="toast${type === "error" ? " error" : ""}">${message}</div>`;
+  container.className = message ? `order-status toast${type === "error" ? " error" : ""}` : "order-status";
+  container.textContent = message || "";
 }
 
 async function submitLogin(event) {
@@ -37,8 +43,7 @@ async function submitLogin(event) {
       showStatus(message || "Login failed.", "error");
       return;
     }
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") || "/";
+    const next = returnPath();
     window.location.href = next;
   } catch (error) {
     showStatus("Network error while signing in. Please try again.", "error");
@@ -47,14 +52,14 @@ async function submitLogin(event) {
 
 function checkExistingUser() {
   if (window.appUser) {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") || "/";
+    const next = returnPath();
     window.location.replace(next);
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   setYear();
+  if (new URLSearchParams(location.search).has("reset")) showStatus("Your password is changed. Sign in with the new one.");
   const form = document.getElementById("login-form");
   if (form) {
     form.addEventListener("submit", submitLogin);

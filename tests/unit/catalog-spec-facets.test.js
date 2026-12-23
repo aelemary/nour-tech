@@ -22,8 +22,10 @@ test("storage filters distinguish external USB from internal SATA/NVMe", () => {
 
 test("laptop filters read RAM rather than graphics memory", () => {
   const p={type:"laptop",cpu:"Intel Core i7-13650HX",gpu:"NVIDIA RTX 5070 8GB GDDR7",ram:"32GB DDR5",title:"Legion 5"};
-  assert.deepEqual(catalog.specFacets(p),{cpu:"Core i7-13650HX",graphics:"RTX 5070",memory:"32GB"});
+  assert.deepEqual(catalog.specFacets(p),{cpu:"Core i7",graphics:"RTX 5070",memory:"32GB"});
   assert.equal(catalog.matchesSpecFacets(p,["memory:8GB"]),false);
+  // Links saved with an exact model still open the matching family.
+  assert.equal(catalog.matchesSpecFacets(p,["cpu:Core i7-14700HX"]),true);
 });
 
 test("GPU filter recognizes video memory", () => {

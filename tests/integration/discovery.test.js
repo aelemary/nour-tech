@@ -25,10 +25,9 @@ test('bilingual discovery, sitemap, redirect, related products and merchant feed
    assert.ok(page.includes('rel="canonical" href="https://nourtecheg.com'+path+'"'),path);
    if(path.startsWith('/ar'))assert.ok(page.includes('dir="rtl"')&&page.includes('لابات'),path);
    if (path === '/' || path === '/ar') {
-     // The homepage now features the four highest-priced laptops, not the first four database rows.
+     // With no sales or visits recorded, the budget row leads with the cheapest laptops.
      const cards = [...page.matchAll(/<strong class="product-price">([^<]+)<\/strong>/g)].map(m=>Number(m[1].replace(/[^0-9]/g,'')));
-     assert.deepEqual(cards,[42004,42003,42002,42001],path);
-     assert.ok(page.includes('/product/lenovo-ideapad-'),path);
+     assert.deepEqual(cards,[42000,42000,42001,42002],path);
    } else assert.ok(page.includes('/product/lenovo-legion-5-'),path);
    for(const m of page.matchAll(/<script[^>]*type="application\/(?:ld\+)?json"[^>]*>(.*?)<\/script>/gs))JSON.parse(m[1]);
  }

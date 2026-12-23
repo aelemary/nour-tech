@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Admin | Nour Tech</title>
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="/styles.css?v=shop8" />
-    <link rel="stylesheet" href="/admin.css?v=20261206-views" />
+    <link rel="stylesheet" href="/styles.css?v=shop3" />
+    <link rel="stylesheet" href="/admin.css?v=shop3" />
     <link rel="icon" type="image/png" sizes="96x96" href="/data/nour-tech-wordmark-favicon.png" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-916CLWK6N4"></script>
     <script>
@@ -15,13 +15,14 @@
       gtag("js", new Date());
       gtag("config", "G-916CLWK6N4");
     </script>
-    <script src="/auth.js" defer></script>
-    <script src="/product-images.js" defer></script>
-    <script src="/reviews.js?v=ratings9" defer></script>
-    <link rel="stylesheet" href="/analytics.css?v=1" />
-    <script src="/analytics.js?v=1" defer></script>
-    <script src="/catalog-assistant.js?v=1" defer></script>
-    <script src="/admin.js?v=drafts1" defer></script>
+    <script src="/auth.js?v=shop3" defer></script>
+    <script src="/catalog-categories.js?v=shop3" defer></script>
+    <script src="/product-card.js?v=shop3" defer></script>
+    <script src="/reviews.js?v=shop3" defer></script>
+    <link rel="stylesheet" href="/analytics.css?v=shop3" />
+    <script src="/analytics.js?v=shop3" defer></script>
+    <script src="/catalog-assistant.js?v=shop3" defer></script>
+    <script src="/admin.js?v=shop3" defer></script>
   </head>
   <body class="admin-page">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -188,6 +189,7 @@
               </label>
               <label>Price (EGP) <input type="number" name="price" min="0" step="0.01" placeholder="45000" required aria-describedby="admin-price-help" /></label>
               <label>Warranty (years) <input type="number" name="warranty" min="0" step="1" placeholder="2" /></label>
+              <label>Stock <select name="availability"><option value="In stock">In stock</option><option value="Out of stock">Out of stock</option></select></label>
               <p id="admin-price-help" class="admin-field-wide admin-muted">Enter 0 to display “Contact for price”.</p>
               <label class="admin-field-wide">Short name <input type="text" name="shortName" maxlength="80" /></label>
               <label class="admin-field-wide">Description <textarea name="description" rows="3"></textarea></label>

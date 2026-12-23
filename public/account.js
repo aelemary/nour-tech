@@ -68,11 +68,11 @@ function renderOrders(orders) {
     const pricedItems = items.filter((item) => Number.isFinite(Number(item.unitPrice ?? item.product?.price)));
     const orderTotal = pricedItems.reduce(
       (sum, item) => sum + Number(item.unitPrice ?? item.product?.price) * (item.quantity || 1),
-      0
+      Number(order.deliveryFee) || 0
     );
     const itemCountLabel = items.length > 1 ? ` +${items.length - 1} more` : "";
     row.innerHTML = `
-      <td>${order.id}</td>
+      <td dir="ltr">NT-${String(order.id).slice(-8).toUpperCase()}</td>
       <td>${new Intl.DateTimeFormat("en-EG", {
         dateStyle: "medium",
         timeStyle: "short",
@@ -100,8 +100,7 @@ async function loadOrders() {
   } catch (error) {
     if (error.status === 401) {
       showStatus(
-        'Please <a href="/login.html?next=/account.html" style="color: inherit; text-decoration: underline;">sign in</a> to view your orders.',
-        "error"
+        'Please <a href="/login.html?next=/account.html">sign in</a> to view your orders.'
       );
     } else {
       showStatus("Could not load your orders. Please try again later.", "error");
@@ -117,8 +116,7 @@ function handleUserUpdate(event) {
     if (wrapper) wrapper.hidden = true;
     if (tbody) tbody.innerHTML = "";
     showStatus(
-      'Please <a href="/login.html?next=/account.html" style="color: inherit; text-decoration: underline;">sign in</a> to view your orders.',
-      "error"
+      'Please <a href="/login.html?next=/account.html">sign in</a> to view your orders.'
     );
     return;
   }
@@ -131,8 +129,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadOrders();
   } else {
     showStatus(
-      'Please <a href="/login.html?next=/account.html" style="color: inherit; text-decoration: underline;">sign in</a> to view your orders.',
-      "error"
+      'Please <a href="/login.html?next=/account.html">sign in</a> to view your orders.'
     );
   }
 });

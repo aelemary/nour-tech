@@ -8,6 +8,9 @@ const seo = require("./lib/seo");
 const discovery = require("./lib/discovery");
 const { catalogCardText, componentSpecs } = require("./lib/catalog-card");
 const catalog = require("./public/catalog-categories");
+const home = require("./lib/home");
+const { applyShell } = require("./lib/shell");
+const shop = require("./public/shop-config");
 
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -153,13 +156,14 @@ async function serveProductPage(res, productId, lang='en', requested='', query='
   const { actualViews, ...product } = record;
   product.views = calculatePublicViews(product.id, actualViews);
   product.componentSpecs = componentSpecs(product);
+  Object.assign(product, catalogCardText(product));
 
   // Keep product pages available during review storage outages.
   const [reviews,related] = await Promise.all([
     approvedReviews(product.id).catch(()=>null),
-    sb("products",{params:{select:"id,type,title,short_name,price,images",type:"eq."+product.type,id:"neq."+product.id,order:"price.asc,id.asc",limit:200}})
+    sb("products",{params:{select:"id,type,title,short_name,price,images,brands(name)",type:"eq."+product.type,id:"neq."+product.id,order:"price.asc,id.asc",limit:200}})
       .then(rows=>rows.filter(r=>r.price>0).sort((x,y)=>Math.abs(x.price-product.price)-Math.abs(y.price-product.price)).slice(0,4)
-        .map(r=>({...r,shortName:r.short_name,cardTitle:r.short_name||r.title}))).catch(()=>[])
+        .map(r=>({...r,company:r.brands,shortName:r.short_name,cardTitle:r.short_name||r.title}))).catch(()=>[])
   ]);
   const a=lang==='ar';
   const name=truncateText(product.shortName||product.title,85);
@@ -173,15 +177,15 @@ async function serveProductPage(res, productId, lang='en', requested='', query='
     seo.productSchema(product, reviews || [],lang),
     seo.breadcrumbs([[a?'الرئيسية':'Home', SITE_URL+discovery.home(lang)], [catalog.heading(product.type), SITE_URL+catalog.url(product.type,lang)], [product.title, canonical]]),
   ].filter(Boolean) };
-  const template = (await fs.readFile(path.join(PUBLIC_DIR, "laptop.html"), "utf8"))
+  const template = (await readPage("laptop.html"))
     .replace('</main>',()=> (related.length?'<section class="nt-discovery"><h2>'+(a?'منتجات قريبة في السعر':'Similar products by price')+'</h2><div class="store-product-grid">'+seo.renderCards(related,lang)+'</div></section>':'')+'</main>')
     .replace("<!-- approved-reviews -->", () => reviews ? seo.renderReviews(reviews) : "")
-    .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product)}</div>`);
+    .replace('<div id="detail-layout" class="detail-layout"></div>', () => `<div id="detail-layout" class="detail-layout">${seo.renderProduct(product,lang)}</div>`);
   sendText(res, 200, seo.bootstrap(discovery.localize(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }),lang,correct,product.type,product.id), product), "text/html; charset=utf-8");
 }
 
 async function serveCategoryPage(res, searchParams, lang, pathName) {
-  const all=(await fetchProducts({includeViews:true})).filter(p=>catalog.type(p.type)).map(productCardData);
+  const all=await fetchCatalogCards();
   const pages=discovery.directory(all,lang), page=pages.get(pathName);
   if(!page)return sendText(res,404,'Category not found');
   const {type,name,description,items}=page;
@@ -190,11 +194,14 @@ async function serveCategoryPage(res, searchParams, lang, pathName) {
   const filters=new URLSearchParams(searchParams);filters.set('type',type);
   const facets=seo.readCatalogFacets(filters);
   const hasFacet=Boolean(facets.search||facets.brands.length||facets.specs.length||facets.minPrice!==null||facets.maxPrice!==null);
+  const defaultSort=page.kind==='guide'?'price-asc':'popular';
+  if(!catalog.sorts.includes(filters.get('sort')))filters.set('sort',defaultSort);
   const filtered=seo.filterCatalog(items,filters);
   const links=[...pages.values()].filter(p=>p.kind==='category').map(p=>'<a href="'+p.path+'"'+(p.path===page.path?' aria-current="page"':'')+'>'+seo.escapeHtml(p.name)+'</a>').join('');
-  const template=(await fs.readFile(path.join(PUBLIC_DIR,"category.html"),"utf8"))
+  const template=(await readPage("category.html"))
     .replace('<h1 id="category-title">Catalog Search</h1>',()=>'<h1 id="category-title">'+seo.escapeHtml(name)+'</h1>')
     .replace(/id="category-subtitle">[\s\S]*?<\/p>/,()=>'id="category-subtitle">'+seo.escapeHtml(description)+'</p>')
+    .replace('data-default-sort="popular"',()=>'data-default-sort="'+defaultSort+'"')
     .replace('id="catalog-categories"></nav>',()=>'id="catalog-categories">'+links+'</nav>')
     .replace('<div id="category-results" class="catalog-grid category-results-grid"></div>',()=>'<div id="category-results" class="catalog-grid category-results-grid">'+seo.renderCards(filtered,lang)+'</div>')
     .replace('</main>',()=>discovery.links(pages,lang,type,page.path)+'</main>');
@@ -202,21 +209,19 @@ async function serveCategoryPage(res, searchParams, lang, pathName) {
     robots:hasFacet?'noindex, follow':'index, follow, max-image-preview:large',
     structuredData:{'@context':'https://schema.org','@type':'CollectionPage',name,url:canonical,inLanguage:lang+'-EG',
       mainEntity:{'@type':'ItemList',itemListElement:filtered.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.title,url:seo.productUrl(p,lang)}))}}});
-  sendText(res,200,seo.bootstrap(discovery.localize(head,lang,page.path,type),items),'text/html; charset=utf-8');
+  sendText(res,200,seo.bootstrap(discovery.localize(head,lang,page.path,type),items.map(({signal,...item})=>item)),'text/html; charset=utf-8');
 }
 
 async function serveHomePage(res,lang) {
-  const products = (await fetchProducts({ includeViews: true })).filter((product) => catalog.type(product.type)).map(productCardData);
-  const sections = Object.keys(catalog.labels).map((type) => {
-    const items = catalog.sortLaptops(products.filter((product) => product.type === type));
-    if (!items.length) return "";
-    return `<section class="store-product-section"><div class="catalog-heading"><h2>${seo.escapeHtml(catalog.heading(type))}</h2><a class="store-view-all" href="${catalog.url(type)}">View all ${items.length}</a></div><div class="store-product-grid">${seo.renderCards(items.slice(0, 4),lang)}</div></section>`;
-  }).join("");
-  const template = (await fs.readFile(path.join(PUBLIC_DIR, "index.html"), "utf8"))
-    .replace('<div id="results" class="catalog-stack storefront-catalog"></div>', () => `<div id="results" class="catalog-stack storefront-catalog">${sections}</div>`);
-  const page=template.replace('</main>',()=>discovery.links(discovery.directory(products,lang),lang)+'</main>');
+  const products = await fetchCatalogCards();
+  const sections = home.build(products, lang, seo.renderCards);
+  const guides = discovery.guideLinks(discovery.directory(products,lang));
+  const page = (await readPage("index.html"))
+    .replace("<!-- home-top -->", () => sections.top)
+    .replace("<!-- home-products -->", () => sections.products)
+    .replace("<!-- home-guides -->", () => guides);
   const localized=lang==='ar'?seo.injectSeoHead(page,{title:'نور تك مصر | لابات وقطع كمبيوتر وشاشات',description:'قارن أسعار اللابات وكروت الشاشة والهاردات والشاشات بالجنيه المصري وشوف المواصفات والضمان. توصيل لكل محافظات مصر.',canonical:SITE_URL+'/ar',image:SITE_URL+'/hero-hardware-studio.webp'}):page;
-  sendText(res,200,seo.bootstrap(discovery.localize(localized,lang,discovery.home(lang)),products),'text/html; charset=utf-8');
+  sendText(res,200,discovery.localize(localized,lang,discovery.home(lang)),'text/html; charset=utf-8');
 }
 
 async function serveMerchantFeed(res) {
@@ -240,6 +245,8 @@ async function serveMerchantFeed(res) {
   const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nour Tech Egypt product feed</title><link>${SITE_URL}/</link><description>Laptops and computer hardware from Nour Tech Egypt</description>${items}</channel></rss>`;
   sendText(res, 200, feed, "application/xml; charset=utf-8");
 }
+
+const readPage = async (name) => applyShell(await fs.readFile(path.join(PUBLIC_DIR, name), "utf8"));
 
 function parseCookies(header = "") {
   return header
@@ -400,8 +407,104 @@ function destroySessionsForUser() {
   // Stateless sessions cannot be revoked server-side without a backing store.
 }
 
-function hashPassword(password) {
-  return crypto.createHash("sha256").update(password).digest("hex");
+// Reset links use their own signing key, so one can never be used as a login session.
+const RESET_MAX_AGE_SECONDS = 60 * 60;
+const resetSignature = (body) => crypto.createHmac("sha256", `password-reset:${SESSION_SECRET}`).update(body).digest("base64url");
+const passwordStamp = (user) => crypto.createHash("sha256").update(`${user.id}:${user.hashed_password}`).digest("base64url").slice(0, 22);
+
+function createResetToken(user) {
+  const body = Buffer.from(JSON.stringify({
+    sub: user.id, stamp: passwordStamp(user), exp: Math.floor(Date.now() / 1000) + RESET_MAX_AGE_SECONDS,
+  })).toString("base64url");
+  return `${body}.${resetSignature(body)}`;
+}
+
+function readResetToken(token) {
+  const [body, signature, extra] = String(token || "").split(".");
+  if (!body || !signature || extra !== undefined) return null;
+  const expected = Buffer.from(resetSignature(body)), given = Buffer.from(signature);
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return payload.exp > Date.now() / 1000 ? payload : null;
+  } catch { return null; }
+}
+
+const resetLink = (user) => `${SITE_URL}/reset-password.html#${createResetToken(user)}`;
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+// Phone numbers and emails are stored one way, however they are typed. Older usernames still work.
+function loginNames(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  return [...new Set([raw, shop.egyptianMobile(raw)].filter(Boolean))];
+}
+
+async function findUserByLogin(value) {
+  for (const username of loginNames(value)) {
+    const users = await sb("users", { params: { select: "id,username,full_name,admin,hashed_password", username: `eq.${username}` } });
+    if (users?.[0]) return users[0];
+  }
+  return null;
+}
+
+const resetRequests = new Map();
+async function sendResetEmail(user) {
+  const last = resetRequests.get(user.id) || 0;
+  if (!RESEND_API_KEY || Date.now() - last < 2 * 60 * 1000) return;
+  resetRequests.set(user.id, Date.now());
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: ORDER_EMAIL_FROM, to: [user.username], reply_to: ORDER_EMAIL_REPLY_TO,
+      subject: "Reset your Nour Tech password",
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#163a5c;line-height:1.6"><h1 style="font-size:22px">Choose a new password</h1><p>We got a request to reset the password for this Nour Tech account. The link works once and expires in one hour.</p><p><a href="${resetLink(user)}" style="display:inline-block;padding:12px 20px;border-radius:9px;background:#123d64;color:#fff;text-decoration:none;font-weight:bold">Choose a new password</a></p><p>If you didn’t ask for this, ignore this email. Your password stays the same.</p></div>`,
+    }),
+  });
+  if (!response.ok) throw new Error(`Reset email failed with status ${response.status}`);
+}
+
+// Salted scrypt. The stored value is 62 characters: "s1$", a 16-character salt, a 43-character key.
+const PASSWORD_PREFIX = "s1$";
+const derivePasswordKey = (password, salt) => new Promise((resolve, reject) => {
+  crypto.scrypt(String(password), salt, 32, { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
+    (error, key) => (error ? reject(error) : resolve(key.toString("base64url"))));
+});
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(12).toString("base64url");
+  return PASSWORD_PREFIX + salt + await derivePasswordKey(password, salt);
+}
+
+const sameText = (a, b) => {
+  const left = Buffer.from(String(a)), right = Buffer.from(String(b));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+};
+const isLegacyPassword = (stored) => /^[0-9a-f]{64}$/i.test(String(stored || ""));
+
+async function verifyPassword(password, stored) {
+  if (String(stored || "").startsWith(PASSWORD_PREFIX)) {
+    const salt = stored.slice(3, 19);
+    return sameText(await derivePasswordKey(password, salt), stored.slice(19));
+  }
+  // Accounts from before scrypt hold a plain SHA-256. Signing in replaces it.
+  const legacy = crypto.createHash("sha256").update(String(password)).digest("hex");
+  // Unknown accounts take as long as real ones, so timing does not reveal who has an account.
+  await derivePasswordKey(password, "unused-salt-0000");
+  return isLegacyPassword(stored) && sameText(legacy, String(stored).toLowerCase());
+}
+
+async function upgradePassword(user, password) {
+  if (!isLegacyPassword(user.hashed_password)) return;
+  try {
+    await sb("users", {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      params: { id: `eq.${user.id}`, hashed_password: `eq.${user.hashed_password}` },
+      body: { hashed_password: await hashPassword(password) },
+    });
+  } catch (error) {
+    console.error("Password upgrade failed", error.code || error.status || error.name);
+  }
 }
 
 function escapeHtml(value) {
@@ -434,7 +537,7 @@ function orderConfirmationHtml(order) {
   const total = orderItems.reduce((sum, item) => {
     const unitPrice = Number(item.unitPrice);
     return Number.isFinite(unitPrice) ? sum + unitPrice * Math.max(1, Number(item.quantity) || 1) : sum;
-  }, 0);
+  }, Number(order?.deliveryFee) || 0);
   const rows = orderItems
     .map((item) => {
       const quantity = Math.max(1, Number(item.quantity) || 1);
@@ -448,6 +551,8 @@ function orderConfirmationHtml(order) {
     })
     .join("");
   const details = [
+    ["Delivery fee", order.deliveryFee == null ? "" : formatOrderCurrency(order.deliveryFee)],
+    ["Payment", shop.payment(order.paymentMethod)?.en],
     ["Delivery address", order.address],
     ["Phone / WhatsApp", order.phone],
     ["Order notes", order.notes],
@@ -470,7 +575,7 @@ function orderConfirmationHtml(order) {
             <div style="font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#44708c;">Order reference</div>
             <div style="margin-top:4px;font-size:20px;font-weight:800;color:#126fc2;">${formatOrderReference(order.id)}</div>
           </div>
-          <p style="margin:0 0 20px;color:#526f89;line-height:1.6;">Hi ${escapeHtml(order.customerName)}, we’ll confirm stock, delivery, and payment details within <strong style="color:#163a5c;">12 working hours</strong>.</p>
+          <p style="margin:0 0 20px;color:#526f89;line-height:1.6;">Hi ${escapeHtml(order.customerName)}, we’ll contact you to confirm delivery and payment within <strong style="color:#163a5c;">12 working hours</strong>.</p>
           <h2 style="margin:0 0 8px;font-size:18px;color:#163a5c;">Your order</h2>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;">
             <thead><tr><th align="left" style="padding:9px 0;color:#6a8095;font-size:12px;text-transform:uppercase;letter-spacing:.5px;">Item</th><th style="padding:9px 0 9px 14px;color:#6a8095;font-size:12px;text-transform:uppercase;letter-spacing:.5px;">Qty</th><th align="right" style="padding:9px 0 9px 14px;color:#6a8095;font-size:12px;text-transform:uppercase;letter-spacing:.5px;">Total</th></tr></thead>
@@ -486,7 +591,7 @@ function orderConfirmationHtml(order) {
 }
 
 async function sendOrderConfirmationEmail(order) {
-  if (!RESEND_API_KEY) return false;
+  if (!RESEND_API_KEY || !order.email) return false;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -512,7 +617,7 @@ function orderNotificationHtml(order) {
   const total = orderItems.reduce((sum, item) => {
     const unitPrice = Number(item.unitPrice);
     return Number.isFinite(unitPrice) ? sum + unitPrice * Math.max(1, Number(item.quantity) || 1) : sum;
-  }, 0);
+  }, Number(order?.deliveryFee) || 0);
   const items = orderItems
     .map((item) => {
       const quantity = Math.max(1, Number(item.quantity) || 1);
@@ -533,9 +638,10 @@ function orderNotificationHtml(order) {
           <p style="margin:0 0 20px;color:#526f89;line-height:1.6;">Reference: <strong style="color:#126fc2;">${formatOrderReference(order.id)}</strong></p>
           <h2 style="margin:0 0 10px;font-size:18px;">Customer details</h2>
           <p style="margin:0 0 6px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Name:</strong> ${escapeHtml(order.customerName)}</p>
-          <p style="margin:0 0 6px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Email:</strong> <a href="mailto:${escapeHtml(order.email)}" style="color:#126fc2;">${escapeHtml(order.email)}</a></p>
+          <p style="margin:0 0 6px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Email:</strong> ${order.email ? `<a href="mailto:${escapeHtml(order.email)}" style="color:#126fc2;">${escapeHtml(order.email)}</a>` : "Not given"}</p>
           <p style="margin:0 0 6px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Phone / WhatsApp:</strong> ${escapeHtml(order.phone)}</p>
           <p style="margin:0 0 22px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Delivery address:</strong> ${escapeHtml(order.address)}</p>
+          <p style="margin:0 0 22px;color:#526f89;line-height:1.55;"><strong style="color:#163a5c;">Payment:</strong> ${escapeHtml(shop.payment(order.paymentMethod)?.en || "Not chosen")} · <strong style="color:#163a5c;">Delivery fee:</strong> ${escapeHtml(formatOrderCurrency(order.deliveryFee))}</p>
           <h2 style="margin:0 0 10px;font-size:18px;">Items</h2>
           <ul style="margin:0;padding-left:20px;color:#526f89;">${items}</ul>
           <p style="margin:22px 0 0;font-size:19px;"><strong>Total:</strong> <strong style="color:#126fc2;">${formatOrderCurrency(total)}</strong></p>
@@ -557,7 +663,7 @@ async function sendOrderNotificationEmail(order) {
     body: JSON.stringify({
       from: ORDER_EMAIL_FROM,
       to: ORDER_NOTIFICATION_EMAILS,
-      reply_to: order.email,
+      ...(order.email ? { reply_to: order.email } : {}),
       subject: `New order — ${formatOrderReference(order.id)} — ${order.customerName}`,
       html: orderNotificationHtml(order),
     }),
@@ -1001,6 +1107,17 @@ function mergeLegacySpecs(specsRaw, body) {
   return next;
 }
 
+// Stock status lives with the manual specs, where the shopping feed already reads it.
+function applyAvailability(specsRaw, availability) {
+  if (availability === undefined) return specsRaw;
+  const next = { ...(specsRaw || {}) };
+  const manual = { ...(next.manual || {}) };
+  if (/^out of stock$/i.test(String(availability).trim())) manual.Availability = "Out of stock";
+  else delete manual.Availability;
+  next.manual = manual;
+  return next;
+}
+
 function findSpecValue(specsRaw, candidates) {
   if (specsRaw == null) return "";
   if (typeof specsRaw !== "object") return "";
@@ -1064,6 +1181,7 @@ function mapProduct(record, type) {
   product.ram = legacySpecs.ram || "";
   product.storage = legacySpecs.storage || "";
   product.display = legacySpecs.display || "";
+  product.available = seo.available(product);
   if (Object.hasOwn(record, "product_view_totals")) {
     product.actualViews = Number(record.product_view_totals?.view_count ?? 0);
   }
@@ -1086,6 +1204,8 @@ function productCardData(product) {
     description: String(product.description || "").slice(0, 420),
     images: product.images.slice(0, 1),
     warranty: product.warranty,
+    available: product.available,
+    ...(Number.isInteger(product.rank) ? { rank: product.rank, signal: product.signal } : {}),
     company: product.company,
     gpu: product.gpu,
     cpu: product.cpu,
@@ -1116,6 +1236,9 @@ function mapOrder(record, hydratedItems = []) {
     address: record.delivery_address,
     status: record.status,
     notes: record.notes || "",
+    governorate: record.governorate || "",
+    deliveryFee: record.delivery_fee == null ? null : Number(record.delivery_fee),
+    paymentMethod: record.payment_method || "",
     createdAt: record.created_at,
     items: hydratedItems,
   };
@@ -1197,6 +1320,55 @@ async function fetchProducts({ ids = [], category = "", companyId = "", includeV
     if (!page || page.length < pageSize) break;
   }
   return records.map((record) => mapProduct(record, record.type)).filter(Boolean);
+}
+
+let salesCache = { at: 0, totals: new Map() };
+// Units sold per product. Ordering falls back to visits when sales cannot be read.
+async function fetchSales() {
+  if (Date.now() - salesCache.at < 10 * 60 * 1000) return salesCache.totals;
+  const totals = new Map();
+  try {
+    const rows = await sb("order_items", {
+      params: { select: "product_id,quantity,orders!inner(status)", "orders.status": "neq.cancelled", limit: 5000 }, timeout: 4000,
+    });
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row.product_id) totals.set(row.product_id, (totals.get(row.product_id) || 0) + (Number(row.quantity) || 1));
+    }
+  } catch (error) {
+    console.warn("Sales ranking unavailable", error.code || error.status || error.name);
+  }
+  salesCache = { at: Date.now(), totals };
+  return totals;
+}
+
+// Every storefront card, ranked by real sales, then recorded visits, then price.
+async function fetchCatalogCards() {
+  const [records, sales] = await Promise.all([fetchProducts({ includeViews: true }), fetchSales()]);
+  const products = records.filter((product) => catalog.type(product.type));
+  const sold = (product) => sales.get(product.id) || 0;
+  const visits = (product) => product.actualViews || 0;
+  [...products]
+    .sort((a, b) => sold(b) - sold(a) || visits(b) - visits(a) || (Number(a.price) || Infinity) - (Number(b.price) || Infinity))
+    .forEach((product, index) => {
+      product.rank = index;
+      product.signal = sold(product) ? "sold" : visits(product) ? "viewed" : "";
+    });
+  return products.map(productCardData);
+}
+
+let suggestionCache = { at: 0, cards: null };
+async function suggest(query, lang) {
+  if (!suggestionCache.cards || Date.now() - suggestionCache.at > 60 * 1000) {
+    suggestionCache = { at: Date.now(), cards: await fetchCatalogCards() };
+  }
+  const matches = catalog.sortProducts(suggestionCache.cards.filter((product) => catalog.matchesSearch(product, query)));
+  return {
+    total: matches.length,
+    items: matches.slice(0, 6).map((product) => ({
+      title: product.cardTitle || product.title, specs: product.cardSpecs || "", price: product.price,
+      url: catalog.productPath(product, lang), image: product.images?.[0] || "",
+    })),
+  };
 }
 
 async function hydrateOrders(records = []) {
@@ -1309,19 +1481,28 @@ async function handleApi(req, res, pathname, searchParams) {
             reply(400, { error: "Missing username or password" });
             return;
           }
-          const username = String(body.username).trim().toLowerCase();
+          const typed = String(body.username).trim().toLowerCase();
+          const username = isEmail(typed) ? typed : shop.egyptianMobile(typed);
+          if (!username) {
+            reply(400, { error: "Enter an Egyptian mobile number or an email address" });
+            return;
+          }
+          if (String(body.password).length < 6) {
+            reply(400, { error: "Use at least 6 characters for your password" });
+            return;
+          }
           const existing = await sb("users", {
             params: { select: "id", username: `eq.${username}` },
           });
           if (existing.length) {
-            reply(409, { error: "Username already exists" });
+            reply(409, { error: "There is already an account with this phone or email. Try signing in." });
             return;
           }
           const payload = {
             username,
             is_registered: true,
             admin: false,
-            hashed_password: hashPassword(body.password),
+            hashed_password: await hashPassword(body.password),
             full_name: body.fullName || "",
           };
           const created = await sb("users", {
@@ -1347,15 +1528,12 @@ async function handleApi(req, res, pathname, searchParams) {
             reply(400, { error: "Missing username or password" });
             return;
           }
-          const username = String(body.username).trim().toLowerCase();
-          const users = await sb("users", {
-            params: { select: "id,username,full_name,admin,hashed_password", username: `eq.${username}` },
-          });
-          const record = users?.[0];
-          if (!record || hashPassword(body.password) !== record.hashed_password) {
-            reply(401, { error: "Invalid username or password" });
+          const record = await findUserByLogin(body.username);
+          if (!await verifyPassword(body.password, record?.hashed_password)) {
+            reply(401, { error: "The login details don’t match. Check them and try again." });
             return;
           }
+          await upgradePassword(record, body.password);
           const user = mapUser(record);
           const token = createSession(user);
           const cookie = serializeCookie("sessionId", token, {
@@ -1365,6 +1543,35 @@ async function handleApi(req, res, pathname, searchParams) {
             maxAge: Math.floor(SESSION_MAX_AGE_MS / 1000),
           });
           reply(200, user, { "Set-Cookie": cookie });
+          return;
+        }
+        if (action === "forgot" && method === "POST") {
+          const body = await parseBody(req);
+          const user = body?.username ? await findUserByLogin(body.username) : null;
+          if (user && isEmail(user.username)) {
+            await sendResetEmail(user).catch((error) => console.error(error.message));
+          }
+          // The same answer every time, so nobody can test which accounts exist.
+          reply(200, { success: true });
+          return;
+        }
+        if (action === "reset" && method === "POST") {
+          const body = await parseBody(req);
+          const token = readResetToken(body?.token);
+          const user = token && (await sb("users", { params: { select: "id,hashed_password", id: `eq.${token.sub}` } }))?.[0];
+          if (!user || passwordStamp(user) !== token.stamp) {
+            reply(400, { error: "This reset link has expired or was already used. Ask for a new one." });
+            return;
+          }
+          if (String(body.password || "").length < 6) {
+            reply(400, { error: "Use at least 6 characters for your password" });
+            return;
+          }
+          await sb("users", {
+            method: "PATCH", params: { id: `eq.${user.id}` }, headers: { Prefer: "return=minimal" },
+            body: { hashed_password: await hashPassword(body.password) },
+          });
+          reply(200, { success: true });
           return;
         }
         if (action === "logout" && method === "POST") {
@@ -1413,6 +1620,13 @@ async function handleApi(req, res, pathname, searchParams) {
           return;
         }
         break;
+      }
+      case "suggest": {
+        if (method !== "GET") break;
+        const query = (searchParams.get("q") || "").trim().slice(0, 80);
+        reply(200, query.length < 2 ? { total: 0, items: [] } : await suggest(query, searchParams.get("lang") === "ar" ? "ar" : "en"),
+          { "Cache-Control": "public, max-age=60" });
+        return;
       }
       case "product-views": {
         if (method !== "POST" || !slug || segments.length !== 3) break;
@@ -1530,6 +1744,7 @@ async function handleApi(req, res, pathname, searchParams) {
             icecatSpecified,
             icecatSpecs,
           });
+          specsRaw = applyAvailability(specsRaw, body.availability);
           const payload = {
             type: incomingType,
             brand_id: body.companyId,
@@ -1661,6 +1876,10 @@ async function handleApi(req, res, pathname, searchParams) {
             });
             payload.specs_raw = nextSpecs || {};
           }
+          if (body.availability !== undefined || manualSpecified) {
+            const before = normalizeSpecsRaw(current[0].specs_raw)?.manual?.Availability;
+            payload.specs_raw = applyAvailability(payload.specs_raw || normalizeSpecsRaw(current[0].specs_raw), body.availability ?? before);
+          }
           Object.keys(payload).forEach((key) => payload[key] === undefined && delete payload[key]);
           if (payload.brand_id) {
             const brands = await sb("brands", { params: { select: "id", id: `eq.${payload.brand_id}` } });
@@ -1790,12 +2009,29 @@ async function handleApi(req, res, pathname, searchParams) {
             body?.customerName || session?.fullName || session?.username || ""
           ).trim();
           const customerEmail = String(body?.email || "").trim().toLowerCase();
-          if (!body || !items.length || !customerName || !customerEmail || !body.phone || !body.address) {
-            reply(400, { error: "Missing items, name, email, phone, or address" });
+          const phone = shop.egyptianMobile(body?.phone);
+          const address = String(body?.address || "").trim();
+          if (!body || !items.length || !customerName || !address) {
+            reply(400, { error: "Missing items, name, or address" });
             return;
           }
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-            reply(400, { error: "Enter a valid email address for your order confirmation" });
+          if (!phone) {
+            reply(400, { error: "Enter an Egyptian mobile number, like 01012345678" });
+            return;
+          }
+          if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+            reply(400, { error: "Enter a valid email address, or leave it empty" });
+            return;
+          }
+          const governorate = String(body.governorate || "");
+          const deliveryFee = shop.deliveryFee(governorate);
+          const payment = shop.payment(body.paymentMethod);
+          if (deliveryFee === null) {
+            reply(400, { error: "Choose your governorate" });
+            return;
+          }
+          if (!payment) {
+            reply(400, { error: "Choose how you want to pay" });
             return;
           }
           const productIds = Array.from(
@@ -1815,20 +2051,31 @@ async function handleApi(req, res, pathname, searchParams) {
             reply(404, { error: "One or more products were not found" });
             return;
           }
+          const missing = products.find((product) => !product.available);
+          if (missing) {
+            reply(409, { error: `${missing.shortName || missing.title} is out of stock. Remove it to continue.` });
+            return;
+          }
           const orderPayload = {
             user_id: session?.userId || null,
             customer_name: customerName,
-            delivery_address: body.address,
+            delivery_address: `${governorate} — ${address}`,
             email: customerEmail,
-            phone: body.phone,
-            notes: body.notes || "",
+            phone,
+            notes: String(body.notes || "").trim(),
           };
+          const deliveryPayload = { governorate, delivery_fee: deliveryFee, payment_method: payment.id };
           let orderRecord = null;
           try {
-            const createdOrder = await sb("orders", {
+            const createOrder = (payload) => sb("orders", {
               method: "POST",
               headers: { Prefer: "return=representation" },
-              body: orderPayload,
+              body: payload,
+            });
+            const createdOrder = await createOrder({ ...orderPayload, ...deliveryPayload }).catch((error) => {
+              // Before the delivery migration is applied, keep the choices readable in the notes.
+              if (!["PGRST204", "42703"].includes(error.code)) throw error;
+              return createOrder({ ...orderPayload, notes: [orderPayload.notes, `Payment: ${payment.en}. Delivery fee: EGP ${deliveryFee}.`].filter(Boolean).join("\n") });
             });
             orderRecord = createdOrder?.[0];
             if (!orderRecord) throw new Error("Failed to create order");
@@ -1858,6 +2105,7 @@ async function handleApi(req, res, pathname, searchParams) {
             const hydratedOrders = await hydrateOrders(hydrated);
             const order = hydratedOrders?.[0];
             if (!order) throw new Error("Failed to load the completed order");
+            Object.assign(order, { governorate, deliveryFee, paymentMethod: payment.id });
 
             let confirmationEmailSent = false;
             try {
@@ -1929,6 +2177,15 @@ async function handleApi(req, res, pathname, searchParams) {
             params: { select: "id,username,full_name,admin" },
           });
           reply(200, users.map(mapUser));
+          return;
+        }
+        if (method === "POST" && slug && segments[3] === "reset-link") {
+          const user = (await sb("users", { params: { select: "id,admin,hashed_password", id: `eq.${slug}` } }))?.[0];
+          if (!user || user.admin) {
+            reply(user ? 403 : 404, { error: user ? "Admin accounts are protected" : "User not found" });
+            return;
+          }
+          reply(200, { url: resetLink(user) }, { "Cache-Control": "no-store" });
           return;
         }
         if (method === "DELETE" && slug) {
@@ -2093,7 +2350,8 @@ async function serveStatic(res, pathname) {
   }
   const ext = path.extname(filePath).toLowerCase();
   const contentType = CONTENT_TYPES[ext] || "application/octet-stream";
-  const content = await fs.readFile(filePath);
+  const raw = await fs.readFile(filePath);
+  const content = ext === ".html" ? applyShell(raw.toString("utf8")) : raw;
   res.writeHead(200, {
     "Content-Type": contentType,
     "Access-Control-Allow-Origin": "*",
@@ -2106,7 +2364,7 @@ const server = http.createServer(async (req, res) => {
   const { pathname, query } = parse(req.url);
   const searchParams = new URLSearchParams(query || "");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  if (pathname.startsWith("/api/") || /^\/(admin|account|cart|checkout|login|signup)\.html$/.test(pathname)) {
+  if (pathname.startsWith("/api/") || /^\/(admin|account|cart|checkout|login|signup|forgot-password|reset-password)\.html$/.test(pathname)) {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
   }
   const lang = pathname === '/ar' || pathname.startsWith('/ar/') || (!pathname.startsWith('/en/') && searchParams.get('lang')==='ar') ? 'ar':'en';

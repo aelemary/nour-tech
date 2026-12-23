@@ -15,10 +15,9 @@ for (const lang of ['en', 'ar']) {
       await route.fulfill({ response, body });
     });
     await page.goto('/' + lang + '/laptops');
-    const sort = page.locator('#laptop-sort');
+    const sort = page.locator('#catalog-sort');
     const prices = page.locator('#category-results .product-price');
-    await expect(sort).toHaveValue('price-desc');
-    await expect(prices.first()).toContainText('90,000');
+    await expect(sort).toHaveValue('popular');
     await sort.selectOption('price-asc');
     await expect(prices.first()).toContainText('35,000');
     await expect(prices.nth(1)).toContainText('90,000');
@@ -28,6 +27,6 @@ for (const lang of ['en', 'ar']) {
     await sort.selectOption('price-desc');
     await expect(prices.first()).toContainText('90,000');
     await page.goto('/' + lang + '/components');
-    await expect(sort).toBeHidden();
+    await expect(sort).toBeVisible();
   });
 }

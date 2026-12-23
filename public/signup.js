@@ -1,3 +1,9 @@
+// Only return to a page on this site.
+function returnPath() {
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  return /^\/(?![\/\\])/.test(next) ? next : "/account.html";
+}
+
 function setYear() {
   const yearEl = document.getElementById("year");
   if (yearEl) {
@@ -7,10 +13,8 @@ function setYear() {
 
 function showStatus(message, type = "info") {
   const container = document.getElementById("signup-status");
-  if (!container) return;
-  container.innerHTML = message
-    ? `<div class="toast${type === "error" ? " error" : ""}">${message}</div>`
-    : "";
+  container.className = message ? `order-status toast${type === "error" ? " error" : ""}` : "order-status";
+  container.textContent = message || "";
 }
 
 async function submitSignup(event) {
@@ -39,8 +43,7 @@ async function submitSignup(event) {
       showStatus(message || "Signup failed.", "error");
       return;
     }
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") || "/account.html";
+    const next = returnPath();
     window.location.href = next;
   } catch (error) {
     showStatus("Network error while creating your account. Please try again.", "error");
@@ -49,8 +52,7 @@ async function submitSignup(event) {
 
 function handleUserUpdate(event) {
   if (event.detail) {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") || "/account.html";
+    const next = returnPath();
     window.location.replace(next);
   }
 }
@@ -62,8 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
     form.addEventListener("submit", submitSignup);
   }
   if (window.appUser) {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") || "/account.html";
+    const next = returnPath();
     window.location.replace(next);
   }
 });

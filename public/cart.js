@@ -1,236 +1,88 @@
-const API_BASE = "/api";
-let statusTimer = null;
-let currentItems = [];
-
-async function fetchJSON(url, options = {}) {
-  const response = await fetch(url, { credentials: "include", ...options });
-  if (!response.ok) {
-    const text = await response.text();
-    let message = text;
-    try {
-      const data = JSON.parse(text);
-      if (data && data.error) message = data.error;
-    } catch (error) {
-      // ignore parse errors
-    }
-    const err = new Error(message || `Request failed with status ${response.status}`);
-    err.status = response.status;
-    throw err;
-  }
-  return response.json();
-}
-
-function setYear() {
-  const yearEl = document.getElementById("year");
-  if (yearEl) {
-    yearEl.textContent = new Date().getFullYear();
-  }
-}
-
-function updateCartCount() {
-  if (!window.Cart) return;
-  const badge = document.getElementById("cart-count");
-  if (badge) {
-    badge.textContent = window.Cart.count();
-  }
-}
-
-function showStatus(message, type = "success") {
-  const container = document.getElementById("cart-status");
-  if (!container) return;
-  if (statusTimer) {
-    clearTimeout(statusTimer);
-  }
-  container.innerHTML = `<div class="toast ${type === "error" ? "error" : ""}">${message}</div>`;
-  statusTimer = window.setTimeout(() => {
-    container.innerHTML = "";
-  }, 3000);
-}
-
-function formatCurrency(amount, currency = "EGP") {
-  if (amount == null || !Number.isFinite(Number(amount))) return "Price on request";
-  return new Intl.NumberFormat("en-EG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(amount));
-}
-
-function renderCart(items) {
-  const emptyEl = document.getElementById("cart-empty");
-  const contentEl = document.getElementById("cart-content");
+document.addEventListener("DOMContentLoaded", () => {
+  const { esc, hasPrice, thumbnail } = window.NourCard;
   const body = document.getElementById("cart-body");
-  const totalEl = document.getElementById("cart-total");
-  if (!body || !totalEl) return;
+  const status = document.getElementById("cart-status");
+  const money = (value) => (hasPrice(value) ? `EGP ${Number(value).toLocaleString("en-US")}` : "Price on request");
+  const tr = (en, ar) => (document.documentElement.dir === "rtl" ? ar : en);
+  let products = null;
 
-  if (!items.length) {
-    if (body) body.innerHTML = "";
-    totalEl.textContent = formatCurrency(0);
-    if (emptyEl) emptyEl.hidden = false;
-    if (contentEl) contentEl.hidden = true;
-    return;
+  function say(message, error = false) {
+    status.className = message ? `order-status toast${error ? " error" : ""}` : "order-status";
+    status.textContent = message;
   }
 
-  if (emptyEl) emptyEl.hidden = true;
-  if (contentEl) contentEl.hidden = false;
-  body.innerHTML = "";
-  let total = 0;
-  const fragment = document.createDocumentFragment();
-
-  items.forEach((item) => {
-    const quantity = item.quantity || 1;
-    const lineTotal = item.price == null ? null : quantity * Number(item.price);
-    if (lineTotal != null && Number.isFinite(lineTotal)) total += lineTotal;
-    const hintParts = [];
-    if (item.company?.name) hintParts.push(`Brand: ${item.company.name}`);
-    if (item.type) hintParts.push(`Category: ${item.type.toUpperCase()}`);
-    if (item.type === "laptop" && item.cpu) hintParts.push(`CPU: ${item.cpu}`);
-    if (item.type === "laptop" && item.ram) hintParts.push(`RAM: ${item.ram}`);
-    const hintText = hintParts.join(" • ");
-    const row = document.createElement("tr");
-    const image =
-      item.images?.[0] ||
-      `https://placehold.co/160x120?text=${encodeURIComponent(
-        item.type ? item.type.toUpperCase() : "Product"
-      )}`;
-    const tileImage = window.NourImages?.tileThumbnailUrl(image) || image;
-    row.innerHTML = `
-      <td>
-        <div class="cart-item">
-          <img src="${tileImage}" alt="${item.title}" loading="lazy" decoding="async" />
-          <div>
-            <strong>${item.title}</strong>
-            <div class="field-hint">${hintText || item.gpu || ""}</div>
-          </div>
+  function render() {
+    const cart = window.Cart.read();
+    const lines = cart.map((entry) => ({ ...entry, product: products?.find((item) => item.id === entry.id) })).filter((line) => line.product);
+    document.getElementById("cart-empty").hidden = lines.length > 0;
+    document.getElementById("cart-content").hidden = !lines.length;
+    window.NourNav?.updateCart();
+    body.innerHTML = lines.map(({ product, quantity }) => {
+      const name = product.cardTitle || product.shortName || product.title;
+      const image = product.images?.[0] || "/data/nourtechsmall.png";
+      const out = product.available === false;
+      return `<li class="cart-line" data-id="${esc(product.id)}">
+        <img src="${esc(thumbnail(image))}" data-original="${esc(image)}" alt="" width="96" height="80" />
+        <div class="cart-line-text"><a href="/laptop.html?id=${encodeURIComponent(product.id)}" dir="auto">${esc(name)}</a>
+          ${product.cardSpecs ? `<span class="field-hint" dir="auto">${esc(product.cardSpecs)}</span>` : ""}
+          ${out ? '<span class="stock-out">Out of stock</span>' : ""}</div>
+        <strong class="cart-line-total">${money(Number(product.price) * quantity)}</strong>
+        <div class="stepper" role="group" data-i18n-ignore aria-label="${tr("Quantity", "الكمية")}">
+          <button type="button" data-step="-1" aria-label="${tr("One less", "قلل واحد")}"${quantity <= 1 ? " disabled" : ""}>−</button>
+          <output>${quantity}</output>
+          <button type="button" data-step="1" aria-label="${tr("One more", "زوّد واحد")}"${quantity >= 99 ? " disabled" : ""}>+</button>
         </div>
-      </td>
-      <td>${formatCurrency(item.price, item.currency)}</td>
-      <td>
-        <input
-          type="number"
-          min="1"
-          max="99"
-          value="${quantity}"
-          data-quantity="${item.id}"
-          class="quantity-input"
-        />
-      </td>
-      <td>${formatCurrency(lineTotal, item.currency)}</td>
-      <td><button class="link-button" data-remove="${item.id}">Remove</button></td>
-    `;
-    window.NourImages?.setTileImage(row.querySelector("img"), image, image);
-    fragment.appendChild(row);
+        <button type="button" class="link-button" data-remove>Remove</button>
+      </li>`;
+    }).join("");
+    body.querySelectorAll("img").forEach((img) => img.addEventListener("error", () => { img.src = img.dataset.original; }, { once: true }));
+    const total = lines.reduce((sum, { product, quantity }) => sum + (Number(product.price) || 0) * quantity, 0);
+    document.getElementById("cart-total").textContent = money(total);
+    const blocked = lines.some(({ product }) => product.available === false);
+    const checkout = document.getElementById("checkout-button");
+    checkout.toggleAttribute("inert", blocked);
+    checkout.classList.toggle("is-disabled", blocked);
+    if (blocked) say("Remove the out-of-stock item to continue.", true);
+  }
+
+  body.addEventListener("click", (event) => {
+    const line = event.target.closest(".cart-line");
+    const step = event.target.closest("[data-step]");
+    if (!line) return;
+    const id = line.dataset.id;
+    if (step) {
+      const current = window.Cart.read().find((entry) => entry.id === id)?.quantity || 1;
+      window.Cart.updateQuantity(id, Math.max(1, current + Number(step.dataset.step)));
+      say("");
+      render();
+      const again = Array.from(body.children).find((node) => node.dataset.id === id)?.querySelector(`[data-step="${step.dataset.step}"]`);
+      again?.focus();
+    } else if (event.target.closest("[data-remove]")) {
+      window.Cart.remove(id);
+      say("Removed from cart.");
+      render();
+    }
+  });
+  document.getElementById("clear-cart").addEventListener("click", () => {
+    window.Cart.clear();
+    say("Cart cleared.");
+    render();
   });
 
-  body.appendChild(fragment);
-  totalEl.textContent = formatCurrency(total, items[0]?.currency || "EGP");
-}
-
-async function loadCart() {
-  if (!window.Cart) {
-    showStatus("Local storage isn't available in this browser.", "error");
-    return;
-  }
-  const stored = window.Cart.read();
-  updateCartCount();
-  if (!stored.length) {
-    currentItems = [];
-    renderCart([]);
-    return;
-  }
-
-  try {
-    const ids = stored.map((entry) => entry.id).filter(Boolean);
-    let products = [];
-    if (ids.length) {
-      const url = new URL(`${API_BASE}/products`, window.location.origin);
-      url.searchParams.set("view", "card");
-      url.searchParams.set("ids", ids.join(","));
-      try {
-        products = await fetchJSON(url.toString());
-      } catch (error) {
-        const fallbackUrl = new URL(`${API_BASE}/products`, window.location.origin);
-        fallbackUrl.searchParams.set("view", "card");
-        products = await fetchJSON(fallbackUrl.toString());
-      }
+  (async () => {
+    const ids = window.Cart.read().map((entry) => entry.id);
+    if (!ids.length) return render();
+    try {
+      const response = await fetch(`/api/products?view=card&ids=${encodeURIComponent(ids.join(","))}`);
+      if (!response.ok) throw new Error(response.status);
+      products = await response.json();
+      const gone = ids.filter((id) => !products.some((product) => product.id === id));
+      gone.forEach((id) => window.Cart.remove(id));
+      if (gone.length) say("Some cart items are no longer available.", true);
+      render();
+    } catch {
+      document.getElementById("cart-empty").hidden = true;
+      say("Couldn't load the cart right now—refresh and try again.", true);
     }
-    const merged = stored
-      .map((entry) => {
-        const product = products.find((item) => item.id === entry.id);
-        if (!product) return null;
-        return { ...product, quantity: entry.quantity || 1 };
-      })
-      .filter(Boolean);
-    currentItems = merged;
-    renderCart(merged);
-    if (!merged.length) {
-      showStatus("Some cart items are no longer available.", "error");
-    }
-  } catch (error) {
-    console.error(error);
-    showStatus("Couldn't load the cart right now—refresh and try again.", "error");
-  }
-}
-
-async function handleQuantityChange(id, value) {
-  if (!window.Cart) return;
-  const quantity = Number(value);
-  window.Cart.updateQuantity(id, quantity);
-  await loadCart();
-  showStatus("Quantity updated.");
-}
-
-async function handleRemove(id) {
-  if (!window.Cart) return;
-  window.Cart.remove(id);
-  await loadCart();
-  showStatus("Removed from cart.");
-}
-
-async function init() {
-  setYear();
-  updateCartCount();
-
-  const body = document.getElementById("cart-body");
-  const clearButton = document.getElementById("clear-cart");
-  const checkoutButton = document.getElementById("checkout-button");
-
-  if (body) {
-    body.addEventListener("input", async (event) => {
-      const target = event.target;
-      if (target && target.matches("input[data-quantity]")) {
-        await handleQuantityChange(target.dataset.quantity, target.value);
-      }
-    });
-    body.addEventListener("click", async (event) => {
-      const button = event.target.closest
-        ? event.target.closest("button[data-remove]")
-        : null;
-      if (button) {
-        await handleRemove(button.dataset.remove);
-      }
-    });
-  }
-
-  if (clearButton) {
-    clearButton.addEventListener("click", async () => {
-      if (!window.Cart) return;
-      window.Cart.clear();
-      await loadCart();
-      showStatus("Cart cleared.");
-      updateCartCount();
-    });
-  }
-
-  if (checkoutButton) {
-    checkoutButton.addEventListener("click", () => {
-      const url = new URL("/checkout.html", window.location.origin);
-      url.searchParams.set("source", "cart");
-      window.location.href = `${url.pathname}${url.search}`;
-    });
-  }
-
-  await loadCart();
-}
-
-document.addEventListener("DOMContentLoaded", init);
+  })();
+});

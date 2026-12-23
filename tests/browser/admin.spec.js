@@ -54,7 +54,13 @@ test('admin can filter inventory, edit laptop specs, and remove a listing while 
   await editor.getByRole('textbox', { name: 'Graphics', exact: true }).fill('RTX 5060 8GB');
   await editor.getByRole('button', { name: 'Save changes' }).click();
   await expect(editor).toBeHidden();
-  expect(patch).toMatchObject({ category: 'laptop', gpu: 'RTX 5060 8GB' });
+  expect(patch).toEqual({ gpu: 'RTX 5060 8GB' });
+
+  await laptopRow.getByRole('button', { name: 'Edit' }).click();
+  await editor.getByRole('combobox', { name: 'Stock', exact: true }).selectOption('Out of stock');
+  await editor.getByRole('button', { name: 'Save changes' }).click();
+  await expect(editor).toBeHidden();
+  expect(patch).toEqual({ availability: 'Out of stock' });
 
   await laptopRow.getByRole('button', { name: 'Remove' }).click();
   await expect(page.locator('#admin-status')).toContainText('Removed Fixture Studio 16');

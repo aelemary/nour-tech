@@ -13,192 +13,95 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Checkout | Nour Tech</title>
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="stylesheet" href="/styles.css?v=actions10" />
+    <link rel="stylesheet" href="/shop.css?v=shop3" />
     <link rel="icon" type="image/png" sizes="96x96" href="/data/nour-tech-wordmark-favicon.png" />
-    <script src="/store-analytics.js?v=1" defer></script>
+    <script src="/store-analytics.js?v=shop3" defer></script>
   </head>
   <body class="storefront-page checkout-page">
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header>
-      <a class="logo" href="/" aria-label="Nour Tech home">
-        <img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech logo" class="logo-mark" />
-      </a>
-      <button class="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      <nav id="site-nav">
-        <a href="/">Inventory</a>
-        <a href="/contact.html">Contact</a>
-<a href="/account.html" id="nav-account" data-requires-auth="true">My Orders</a>
-        <a href="/cart.html" class="cart-link">Cart <span id="cart-count" class="cart-count">0</span></a>
-        <a href="/admin.html" data-requires-role="admin">Admin</a>
-        <span id="nav-user" class="nav-user" hidden></span>
-        <a href="/signup.html" id="nav-signup">Sign Up</a>
-        <a href="/login.html" id="nav-auth">Login</a>
-      </nav>
-    </header>
+    <!-- site-header -->
 
-    <main id="main-content" class="checkout-main">
-      <section class="checkout-intro" id="checkout-intro">
-        <div>
-          <p class="store-eyebrow">Secure order request</p>
-          <h1>Complete your order</h1>
-          <p>We deliver across Egypt in 0–2 business days. Delivery is EGP 100 in Cairo/Giza and EGP 200 elsewhere. Share your details and we’ll confirm your delivery arrangement and payment within 12 working hours.</p>
-        </div>
-        <ol class="checkout-steps" aria-label="Checkout progress">
-          <li class="is-active"><span>1</span>Review</li>
-          <li><span>2</span>Delivery</li>
-          <li><span>3</span>Confirmed</li>
-        </ol>
-      </section>
-
+    <main id="main-content" class="narrow-page">
+      <div id="checkout-intro">
+        <h1>Complete your order</h1>
+        <p class="page-intro">Fill in your delivery details. We’ll contact you within 12 working hours to confirm.</p>
+      </div>
       <div id="checkout-status" class="order-status" role="status" aria-live="polite"></div>
-      <div id="checkout-empty" class="empty-state checkout-empty">
+      <div id="checkout-empty" class="empty-state" hidden>
         <strong>Your checkout is waiting for products.</strong>
-        <span>Add an item to your cart, then return here when you’re ready.</span>
-        <a class="btn btn-primary" href="/">Browse products</a>
+        <a class="btn btn-primary" href="/category.html">Browse products</a>
       </div>
 
       <div id="checkout-content" class="checkout-workspace" hidden>
         <form id="checkout-form" class="checkout-form" autocomplete="on">
-          <section class="checkout-card checkout-form-card">
-            <div class="checkout-card-heading">
-              <span class="checkout-card-icon" aria-hidden="true">1</span>
-              <div>
-                <p class="store-eyebrow">Delivery details</p>
-                <h2>Where should we contact you?</h2>
-              </div>
-            </div>
-            <p class="checkout-card-copy">Your email receives your order confirmation and a copy of every order detail.</p>
-
+          <fieldset>
+            <legend>Delivery details</legend>
             <div class="checkout-fields">
-              <label>
-                Full name
-                <input type="text" name="customerName" autocomplete="name" placeholder="Name as it appears on the invoice" required />
+              <label>Full name
+                <input type="text" name="customerName" autocomplete="name" required />
               </label>
-              <label>
-                Email address
-                <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required />
+              <label>Phone / WhatsApp
+                <input type="tel" name="phone" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01012345678" required aria-describedby="phone-error" />
+                <span class="field-error" id="phone-error" hidden>Enter an Egyptian mobile number, like 01012345678</span>
               </label>
-              <label>
-                Phone / WhatsApp
-                <input type="tel" name="phone" autocomplete="tel" placeholder="+20 10 0000 0000" required />
+              <label>Governorate
+                <select name="governorate" id="governorate" autocomplete="address-level1" required><option value="">Choose your governorate</option></select>
               </label>
-              <label class="checkout-field-full">
-                Delivery address
-                <textarea name="address" rows="3" autocomplete="street-address" placeholder="City, district, street, building, and apartment" required></textarea>
+              <label>Email address <span>(optional)</span>
+                <input type="email" name="email" autocomplete="email" dir="ltr" placeholder="you@example.com" />
               </label>
-              <label class="checkout-field-full">
-                Order notes <span>(optional)</span>
-                <textarea name="notes" rows="3" placeholder="Access instructions, preferred delivery slot, or extra details"></textarea>
+              <label class="checkout-field-full">Delivery address
+                <textarea name="address" rows="2" autocomplete="street-address" placeholder="District, street, building, and apartment" required></textarea>
+              </label>
+              <label class="checkout-field-full">Order notes <span>(optional)</span>
+                <textarea name="notes" rows="2" placeholder="Access instructions, preferred delivery slot, or extra details"></textarea>
               </label>
             </div>
-          </section>
-
-          <section class="checkout-assurance" aria-label="Order assurances">
-            <span class="checkout-assurance-icon" aria-hidden="true">✓</span>
-            <div><strong>No account needed</strong><span>We only use these details to process your order and send its confirmation.</span></div>
-          </section>
-
-          <button type="submit" class="btn btn-primary checkout-submit" id="checkout-submit">
-            <span>Place order</span><strong id="checkout-submit-total">EGP 0</strong>
-          </button>
-          <p class="checkout-submit-hint">By placing your order, you’re requesting a confirmation call from Nour Tech. No online payment is taken at this stage.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Payment</legend>
+            <div class="payment-options">
+              <label><input type="radio" name="paymentMethod" value="cod" checked /><span><strong>Cash on delivery</strong><small>Pay when your order arrives.</small></span></label>
+              <label><input type="radio" name="paymentMethod" value="instapay" /><span><strong>InstaPay</strong><small>We’ll send you the transfer details when we confirm your order.</small></span></label>
+            </div>
+          </fieldset>
+          <button type="submit" class="btn btn-primary checkout-submit" id="checkout-submit"><span>Place order</span><strong id="checkout-submit-total"></strong></button>
+          <p class="field-hint">Nothing is paid on this website. We only use these details to process your order.</p>
         </form>
 
-        <aside class="checkout-summary checkout-card" aria-labelledby="checkout-summary-title">
-          <div class="checkout-card-heading">
-            <span class="checkout-card-icon checkout-card-icon-summary" aria-hidden="true">2</span>
-            <div>
-              <p class="store-eyebrow">Order summary</p>
-              <h2 id="checkout-summary-title">Your hardware</h2>
-            </div>
-          </div>
-          <ul id="summary-list" class="summary-list checkout-summary-list"></ul>
-          <div class="checkout-summary-total"><span>Order total</span><strong id="checkout-total">EGP 0</strong></div>
-          <div class="checkout-summary-note"><span aria-hidden="true">✦</span>All listed products are in stock. Delivery is available anywhere in Egypt in 0–2 business days: EGP 100 in Cairo/Giza, EGP 200 elsewhere.</div>
+        <aside class="cart-summary checkout-summary" aria-labelledby="checkout-summary-title">
+          <h2 id="checkout-summary-title">Order summary</h2>
+          <ul id="summary-list" class="summary-list"></ul>
+          <p class="summary-row"><span>Subtotal</span><span id="checkout-subtotal"></span></p>
+          <p class="summary-row"><span>Delivery</span><span id="checkout-delivery" aria-live="polite">Choose your governorate</span></p>
+          <p class="summary-row summary-total"><span>Order total</span><strong id="checkout-total"></strong></p>
         </aside>
       </div>
 
       <section id="checkout-success" class="checkout-success" hidden aria-live="polite">
-        <div class="checkout-success-mark" aria-hidden="true">✓</div>
-        <p class="store-eyebrow">Order received</p>
         <h1>Thanks — we’re processing your order.</h1>
-        <p>Your request is safely with the Nour Tech team. We’ll confirm delivery and payment details within 12 working hours; delivery across Egypt takes 0–2 business days and costs EGP 100 in Cairo/Giza or EGP 200 elsewhere.</p>
-        <div class="checkout-success-details">
-          <div><span>Order reference</span><strong id="success-order-id">—</strong></div>
-          <div><span>Confirmation email</span><strong id="success-email">—</strong></div>
-          <div><span>Order total</span><strong id="success-total">EGP 0</strong></div>
-        </div>
-        <p id="success-email-note" class="checkout-success-note">A confirmation with your order details has been sent to your email.</p>
-        <div class="checkout-success-actions">
+        <p>We’ll contact you within 12 working hours to confirm delivery and payment. Delivery takes 0–2 business days.</p>
+        <dl class="spec-table">
+          <div><dt>Order reference</dt><dd id="success-order-id">—</dd></div>
+          <div><dt>Phone / WhatsApp</dt><dd id="success-phone" dir="ltr">—</dd></div>
+          <div><dt>Payment</dt><dd id="success-payment">—</dd></div>
+          <div><dt>Order total</dt><dd id="success-total">EGP 0</dd></div>
+        </dl>
+        <p id="success-email-note" class="field-hint"></p>
+        <div class="btn-row">
           <a href="/" class="btn btn-primary">Continue shopping</a>
-          <a href="/contact.html" class="btn btn-outline">Contact our team</a>
+          <a href="/contact.html" class="btn btn-outline" id="success-whatsapp" data-whatsapp-link target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>
         </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="footer-main">
-        <a href="/" class="footer-logo-link" aria-label="Nour Tech home">
-          <img src="/data/nour-tech-logo-20260912.webp" width="1086" height="362" alt="Nour Tech" class="footer-logo" loading="lazy" decoding="async" />
-        </a>
-        <div class="footer-socials">
-          <a
-            href="https://www.facebook.com/share/1BJq8qdpZs/"
-            class="footer-social"
-            aria-label="Facebook"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img src="/data/facebook.png" alt="" class="footer-social-icon footer-social-image" />
-          </a>
-          <a
-            href="https://x.com/"
-            class="footer-social"
-            aria-label="Twitter"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true">
-              <path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.6 22H3.5l7.3-8.3L1 2h6.3l4.3 5.7L18.9 2z" />
-            </svg>
-          </a>
-          <a
-            href="#"
-            class="footer-social"
-            id="footer-whatsapp-link"
-            aria-label="WhatsApp"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <svg viewBox="0 0 24 24" class="footer-social-icon" aria-hidden="true">
-              <path d="M20 11.2C20 6.7 16.4 3 12 3S4 6.7 4 11.2c0 1.8.6 3.5 1.6 4.8L4.5 21l5-1.3c1.1.6 2.4.9 3.6.9 4.4 0 7.9-3.7 7.9-9.4zm-8 7.4c-1.1 0-2.2-.3-3.2-.9l-.4-.2-3 .8.8-3-.3-.4c-1-1.3-1.5-2.7-1.5-4.3 0-3.4 2.7-6.2 6.1-6.2s6.1 2.8 6.1 6.2-2.7 6.2-6.1 6.2zm3.4-4.6c-.2-.1-1.3-.6-1.5-.7s-.3-.1-.4.1-.5.7-.6.8-.2.2-.4.1c-.2-.1-.9-.3-1.7-1-.6-.5-1-1.2-1.1-1.4-.1-.2 0-.3.1-.4l.3-.3c.1-.1.1-.2.2-.3.1-.1 0-.2 0-.3 0-.1-.4-1-.6-1.4-.2-.4-.3-.3-.4-.3h-.3c-.1 0-.3 0-.4.2-.1.2-.6.6-.6 1.5s.6 1.7.7 1.8c.1.1 1.2 2 2.9 2.7 1.8.8 1.8.5 2.2.5.4-.1 1.3-.5 1.5-.9.2-.4.2-.8.1-.9-.1-.1-.2-.1-.4-.2z" />
-            </svg>
-          </a>
-        </div>
-      </div>
-      <div class="footer-contact">
-        <p><strong>Sales Hotline:</strong> <span data-footer-contact="salesHotline">—</span></p>
-        <p>
-          <strong>WhatsApp:</strong>
-          <a href="#" id="footer-whatsapp-text-link" target="_blank" rel="noopener noreferrer">
-            <span data-footer-contact="whatsapp">—</span>
-          </a>
-        </p>
-        <p>
-          <strong>Email:</strong>
-          <a href="mailto:nourelemary28@gmail.com" data-footer-contact-email>nourelemary28@gmail.com</a>
-        </p>
-        <p><strong>Address:</strong> <span data-footer-contact="address">—</span></p>
-      </div>
-      <p class="footer-copy">Nour Tech &copy; <span id="year"></span>. Trusted hardware sourcing across MENA.</p>
-    </footer>
+    <!-- site-footer -->
 
-    <script src="/store-shell.js?v=showroom2" defer></script>
-    <script src="/auth.js?v=20261206-storefront" defer></script>
-    <script src="/cart-storage.js?v=stats1" defer></script>
-      <script src="/checkout.js?v=stats1" defer></script>
-      <script src="/footer.js?v=20260813-socials" defer></script>
-      <script src="/nav.js?v=20261208-catalog" defer></script>
-      <script src="/i18n.js?v=20261208-catalog" defer></script>
+    <script src="/auth.js?v=shop3" defer></script>
+    <script src="/cart-storage.js?v=shop3" defer></script>
+    <script src="/shop-config.js?v=shop3" defer></script>
+    <script src="/checkout.js?v=shop3" defer></script>
+    <script src="/footer.js?v=shop3" defer></script>
+    <script src="/nav.js?v=shop3" defer></script>
+    <script src="/i18n.js?v=shop3" defer></script>
   </body>
 </html>

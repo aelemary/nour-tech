@@ -79,6 +79,17 @@
     capacity: "Capacity", connection: "Connection", location: "Drive type", vram: "Video memory",
   });
 
+  // "Core i7-13650HX" and "Core i7-14700HX" are one choice to a shopper: Core i7.
+  function cpuFamily(value) {
+    const text = String(value || "").replace(/[™®]/g, "");
+    const core = text.match(/\bCore\s+(Ultra\s+)?(i?)([3579])\b/i);
+    if (core) return `Core ${core[1] ? "Ultra " : ""}${core[2] ? "i" : ""}${core[3]}`;
+    const ryzen = text.match(/\bRyzen\s+(AI\s+)?([3579])\b/i);
+    if (ryzen) return `Ryzen ${ryzen[1] ? "AI " : ""}${ryzen[2]}`;
+    const short = text.match(/\b([ir])([3579])[ -]?\d{3,5}/i);
+    return short ? (short[1].toLowerCase() === "i" ? `Core i${short[2]}` : `Ryzen ${short[2]}`) : "";
+  }
+
   function specFacets(product) {
     const m = product.specsRaw?.manual || {};
     const raw = product.specsRaw || {};
@@ -89,7 +100,7 @@
     const gpuModel = match(gpu, /\b(?:RTX|GTX|RX|Arc)\s*[A-Z]?\d{3,4}(?:\s*(?:Ti|SUPER|XT|XTX))?\b/i).toUpperCase().replace(/^(RTX|GTX|RX)(?=\d)/, "$1 ").replace(/(?<=\d)(TI|SUPER|XT|XTX)$/, " $1");
     const fields = {};
     if (product.type === "laptop") {
-      fields.cpu = match(text(product.cpu || product.title).replace(/[™®]/g, ""), /\b(?:Core\s+(?:Ultra\s+)?i?[3579][ -]*\d{3,5}[A-Z]*|Ryzen\s+(?:AI\s+)?[3579][ -]+\d{3,4}[A-Z]*|[ir][3579][ -]+\d{3,5}[A-Z]*)\b/i);
+fields.cpu = cpuFamily(product.cpu) || cpuFamily(product.title);
       fields.graphics = gpuModel || (/\b(?:integrated|UHD|Iris|Intel Graphics)\b/i.test(gpu) ? "Integrated" : "");
       fields.memory = cap(product.ram || m.Memory);
     } else if (product.type === "monitor") {
@@ -121,7 +132,7 @@
       const value = selection.slice(colon + 1);
       if (!value) continue;
       if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key).push(value);
+      grouped.get(key).push(key === "cpu" ? cpuFamily(value) || value : value);
     }
     const fields = product.facets || specFacets(product);
     return Array.from(grouped).every(([key, values]) => values.includes(fields[key]));
@@ -191,23 +202,41 @@
     ));
   }
 
-  // Sort only laptops, without moving other product types or mutating inventory.
-  function sortLaptops(products, order = "price-desc") {
-    const price = product => {
+  const sorts = ["popular", "price-asc", "price-desc"];
+
+  // In-stock items lead, unpriced items trail. `rank` comes from real orders, then real visits.
+  function sortProducts(products, order = "popular") {
+    const price = (product) => {
       const value = Number(product.price);
       return Number.isFinite(value) && value > 0 ? value : null;
     };
-    const laptops = products.filter(product => type(product.type) === "laptop").sort((a, b) => {
+    return products.slice().sort((a, b) => {
+      const stock = Number(a.available === false) - Number(b.available === false);
+      if (stock) return stock;
       const x = price(a), y = price(b);
-      if (x === null) return y === null ? 0 : 1;
-      if (y === null) return -1;
-      return order === "price-asc" ? x - y : y - x;
+      if (x === null || y === null) return Number(x === null) - Number(y === null);
+      if (order === "price-desc") return y - x;
+      if (order !== "price-asc" && Number.isInteger(a.rank) && Number.isInteger(b.rank)) return a.rank - b.rank;
+      return x - y;
     });
-    let index = 0;
-    return products.map(product => type(product.type) === "laptop" ? laptops[index++] : product);
   }
 
-  const categories = { matchesSearch, productSearchText, sortLaptops, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  // Self-hosted manufacturer marks. Aliases retain their original catalog names.
+  const brandLogos = new Map([
+    ["acer", "acer.svg"], ["adata", "adata.webp"], ["addlink", "addlink.webp"],
+    ["amd", "amd.svg"], ["amd radeon", "amd.svg"], ["apacer", "apacer.webp"],
+    ["asus", "asus.svg"], ["crucial", "crucial.webp"], ["dell", "dell.svg"],
+    ["hiksemi", "hiksemi.webp"], ["hp", "hp.svg"], ["intel", "intel.svg"],
+    ["kingston", "kingstontechnology.svg"], ["kingston technology", "kingstontechnology.svg"],
+    ["lenovo", "lenovo.svg"], ["lexar", "lexar.webp"], ["msi", "msi.svg"],
+    ["nvidia", "nvidia.svg"], ["nvidia geforce", "nvidia.svg"], ["ramos", "ramos.webp"],
+    ["razer", "razer.svg"], ["samsung", "samsung.svg"], ["sandisk", "sandisk.webp"],
+    ["timetec", "timetec.webp"], ["transcend", "transcend.webp"], ["twinmos", "twinmos.webp"],
+    ["western digital", "westerndigital.webp"], ["wd", "westerndigital.webp"],
+  ]);
+  const brandLogo = (name) => brandLogos.get(String(name || "").trim().toLowerCase()) || "";
+
+  const categories = { matchesSearch, productSearchText, sorts, sortProducts, brandLogo, cpuFamily, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();
