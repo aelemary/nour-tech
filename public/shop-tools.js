@@ -42,7 +42,7 @@
       const data = ids.map((id) => {
         const p = list.find((item) => item.id === id), cell = el("th");
         if (p) {
-          const link = el("a", p.title || p.shortName);
+          const link = el("a", p.shortName || p.title);
           link.href = window.NourCatalog.productPath(p);
           if (p.images?.[0]) { const img = el("img"); img.alt = ""; img.src = p.images[0]; link.prepend(img); }
           cell.append(link);

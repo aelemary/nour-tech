@@ -226,7 +226,8 @@ test('home and category expose product names and links without JavaScript', asyn
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /<h3 class="product-title"><a href="\/en\/product\/studio-16-/);
-    assert.match(html, />Test Laptop &amp; Studio<\/a><\/h3>/);
+    assert.match(html, />Studio 16<\/a><\/h3>/);
+    assert.match(html, />Intel Core i7 · 16 GB · 1 TB SSD<\/p>/);
     assert.match(html, /Test Laptop &amp; Studio/);
   }
 });
@@ -444,7 +445,7 @@ test('orders need a real governorate, payment method, Egyptian mobile and stock'
 });
 test('header suggestions search the whole catalog',async()=>{
   const {items}=await (await get('/api/suggest?q=graphics')).json();
-  assert.deepEqual(items.map(item=>item.title),['Test Graphics Card']);
+  assert.deepEqual(items.map(item=>item.title),['GPU 16']);
   assert.match(items[0].url,/^\/en\/product\//);
   assert.deepEqual(await (await get('/api/suggest?q=g')).json(),{total:0,items:[]});
 });

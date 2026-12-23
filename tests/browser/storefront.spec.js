@@ -18,7 +18,7 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().includes('/api/products')) apiRequests.push(req.url()); });
   await page.goto('/');
-  const product = page.locator('.product-title a').filter({ hasText: 'Test Laptop & Studio' });
+  const product = page.locator('.product-title a').filter({ hasText: 'Studio 16' });
   await expect(product).toBeVisible();
   await expect(page.locator('.product-card').filter({ has: product }).locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await product.focus();
@@ -41,7 +41,7 @@ test('search, category and brand filters remain interactive', async ({ page }) =
   await page.locator('#header-search input').fill('graphics');
   await page.locator('#header-search button').click();
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
   await page.goto('/category.html?type=laptop');
   await expect(page.locator('.product-title a')).toHaveCount(2);
   const filterSummary = page.locator('.filter-disclosure summary');
@@ -61,7 +61,7 @@ test('header keyword search reaches all categories from a filtered catalog', asy
   await page.locator('#header-search button').click();
   await expect(page).toHaveURL(/\/en\/catalog\?search=/);
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
 });
 
 test('catalog and product content remain readable with JavaScript disabled', async ({ browser, baseURL }) => {
@@ -69,7 +69,7 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   const page = await context.newPage();
   await page.goto(`${baseURL}/category.html?type=gpu`);
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
+  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
   await expect(page.locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await page.goto(`${baseURL}/laptop.html?id=${products[0].id}`);
   await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
@@ -257,4 +257,14 @@ test('home banner slides change and product rows scroll sideways', async ({ page
   await rail.locator('[data-rail-track]').evaluate(track => { for (let i = 0; i < 7; i += 1) track.append(track.firstElementChild.cloneNode(true)); track.style.width = '90%'; });
   await rail.locator('[data-rail-step="1"]').click();
   await expect.poll(() => rail.locator('[data-rail-track]').evaluate(track => track.scrollLeft)).toBeGreaterThan(50);
+});
+
+test('categories stay on one line that scrolls sideways', async ({ page }) => {
+  await page.goto('/');
+  const track = page.locator('#category-tiles');
+  await track.evaluate(node => { while (node.children.length < 10) node.append(node.firstElementChild.cloneNode(true)); });
+  const tops = await track.evaluate(node => new Set([...node.children].map(tile => Math.round(tile.getBoundingClientRect().top))).size);
+  expect(tops).toBe(1);
+  expect(await track.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

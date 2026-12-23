@@ -163,7 +163,7 @@ async function serveProductPage(res, productId, lang='en', requested='', query='
     approvedReviews(product.id).catch(()=>null),
     sb("products",{params:{select:"id,type,title,short_name,price,images,brands(name)",type:"eq."+product.type,id:"neq."+product.id,order:"price.asc,id.asc",limit:200}})
       .then(rows=>rows.filter(r=>r.price>0).sort((x,y)=>Math.abs(x.price-product.price)-Math.abs(y.price-product.price)).slice(0,4)
-        .map(r=>({...r,company:r.brands,shortName:r.short_name,cardTitle:r.title}))).catch(()=>[])
+        .map(r=>({...r,company:r.brands,shortName:r.short_name,cardTitle:r.short_name||r.title}))).catch(()=>[])
   ]);
   const a=lang==='ar';
   const name=truncateText(product.shortName||product.title,85);
@@ -1368,7 +1368,7 @@ async function suggest(query, lang) {
   return {
     total: matches.length,
     items: matches.slice(0, 6).map((product) => ({
-      title: product.title, specs: product.cardSpecs || "", price: product.price,
+      title: product.cardTitle || product.title, specs: product.cardSpecs || "", price: product.price,
       url: catalog.productPath(product, lang), image: product.images?.[0] || "",
     })),
   };
