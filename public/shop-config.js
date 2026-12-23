@@ -15,6 +15,12 @@
     { id: "cod", en: "Cash on delivery", ar: "الدفع عند الاستلام" },
     { id: "instapay", en: "InstaPay", ar: "إنستاباي" },
   ]);
+  // Temporary themes switch on and off by date (Cairo time, both days included).
+  const seasons = Object.freeze([{ name: "winter", from: "2026-12-20", until: "2027-02-28" }]);
+  function activeSeason(now = new Date()) {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    return seasons.find((season) => today >= season.from && today <= season.until)?.name || "";
+  }
   const near = new Set(["Cairo", "Giza"]);
 
   // Returns null until a valid governorate is chosen.
@@ -32,7 +38,7 @@
     return /^01[0125]\d{8}$/.test(digits) ? digits : "";
   }
 
-  const config = { NEAR_FEE, FAR_FEE, governorates, payments, deliveryFee, payment, egyptianMobile };
+  const config = { NEAR_FEE, FAR_FEE, governorates, payments, seasons, activeSeason, deliveryFee, payment, egyptianMobile };
   if (typeof module === "object" && module.exports) module.exports = config;
   else window.NourShop = config;
 })();

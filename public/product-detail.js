@@ -36,7 +36,7 @@
     ["Display", ["display", "display diagonal", "screen size"]],
     ["Operating System", ["operating system installed", "operating system", "os"]],
     ["Battery", ["battery", "battery capacity"]],
-    ["Weight", ["weight"]],
+    ["Weight", ["weight"]], ["Ports", ["ports"]], ["Memory Slots", ["memory slots"]], ["Wireless", ["wireless"]],
     ["Model", ["model", "product code", "part number", "mpn"]],
   ];
   const MODEL = ["Model", ["model", "product code", "part number", "mpn"]];
@@ -55,7 +55,7 @@
       ["Processor", ["processor model", "processor family", "cpu"]], ["Cores", ["cores", "processor cores"]],
       ["Threads", ["threads", "processor threads"]], ["Base Frequency", ["base frequency", "processor base frequency"]],
       ["Boost Frequency", ["boost frequency", "processor boost frequency", "turbo frequency"]],
-      ["Socket", ["socket", "processor socket"]], ["Cache", ["cache", "processor cache"]], ["Packaging", ["packaging"]], MODEL,
+      ["Socket", ["socket", "processor socket"]], ["Cache", ["cache", "processor cache"]], ["Base Power", ["base power"]], ["Max Turbo Power", ["max turbo power"]], ["Integrated Graphics", ["integrated graphics"]], ["Packaging", ["packaging"]], MODEL,
     ],
     motherboard: [
       ["Socket", ["socket", "processor socket"]], ["Chipset", ["chipset", "motherboard chipset"]],
@@ -131,7 +131,12 @@
 
   function fullSpecs(product) {
     const raw = product.specsRaw || {};
-    const source = raw.icecat?.specs && !Array.isArray(raw.icecat.specs) ? { ...raw.icecat.specs, ...(raw.manual || {}) } : raw.manual || raw;
+    const { manual, icecat, manufacturer_url: _link, ...imported } = raw;
+    const icecatSpecs = icecat?.specs && !Array.isArray(icecat.specs) ? icecat.specs : {};
+    // A value typed in by hand wins over the imported one with the same name.
+    const typed = new Set(Object.keys(manual || {}).map(normalize));
+    const rest = Object.fromEntries(Object.entries({ ...imported, ...icecatSpecs }).filter(([key]) => !typed.has(normalize(key))));
+    const source = { ...rest, ...(manual || {}) };
     const seen = new Set();
     return flatten(source).filter(({ label, value }) => {
       const key = normalize(label) + ":" + normalize(value);

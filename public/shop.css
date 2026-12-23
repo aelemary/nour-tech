@@ -67,7 +67,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--blue); }
 .breadcrumbs a { color: inherit; }
 
 /* Header */
-.store-announcement { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 1.5rem; padding: .4375rem 1rem; background: var(--navy); color: var(--white); font-size: var(--t-xs); font-weight: 600; text-align: center; }
 .store-header { position: relative; z-index: 30; background: var(--white); }
 .store-header-main { width: var(--wrap); min-height: 80px; margin: 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(1rem, 4vw, 4rem); }
 .logo img { display: block; width: auto; height: 56px; }
@@ -423,7 +422,6 @@ p.stock-out { display: inline-block; margin-block-start: .375rem; }
 }
 @media (max-width: 560px) {
   h2 { font-size: 1.3125rem; }
-  .store-announcement span + span { display: none; }
   .home-hero { min-height: 0; align-items: flex-end; padding-block-start: 150px; }
   .home-hero > div { width: 100%; padding: 1rem 1.125rem 1.25rem; }
   .home-hero p { margin-block: .375rem 1rem; }
@@ -454,3 +452,27 @@ p.stock-out { display: inline-block; margin-block-start: .375rem; }
   .spec-table > div { grid-template-columns: minmax(6.25rem, 36%) minmax(0, 1fr); gap: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* Winter theme. The server adds data-season between the dates in shop-config.js, then stops by itself. */
+[data-season=winter] { --page: #eef5fb; --navy: #0b2745; --blue: #11467a; --sky: #a5e6ff; --tint: #dfecf8; --line: #cadcec; }
+[data-season=winter] .store-nav { position: relative; }
+[data-season=winter] .store-nav::before, [data-season=winter] .store-footer::before { content: ""; position: absolute; inset: 0 0 auto; height: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='12'%3E%3Cpath fill='%23fff' d='M0 0h240v4c-9 0-10 5-18 5s-9-4-17-4-9 6-18 6-10-6-19-6-10 3-18 3-8-4-17-4-9 7-18 7-10-6-18-6-9 4-17 4-10-5-19-5-9 5-18 5-10-4-18-4-8 3-14 3S8 4 0 4z'/%3E%3C/svg%3E") repeat-x; pointer-events: none; }
+[data-season=winter] .store-footer { position: relative; padding-block-start: 3.25rem; }
+[data-season=winter] .store-footer::before { height: 24px; background-size: 480px 24px; }
+[data-season=winter] .home-hero { background: linear-gradient(160deg, #0b2745, #14538c); }
+[data-season=winter] .home-hero img { filter: saturate(.9) hue-rotate(-6deg); }
+.hero-season { display: none; }
+[data-season=winter] .hero-season { display: block; margin-block: 0 .5rem; color: var(--sky); font-weight: 650; }
+.hero-snow { display: none; }
+[data-season=winter] .hero-snow { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(to right, transparent 34%, #000 48%); mask: linear-gradient(to right, transparent 34%, #000 48%); }
+[dir=rtl] .hero-snow { -webkit-mask-image: linear-gradient(to left, transparent 34%, #000 48%); mask-image: linear-gradient(to left, transparent 34%, #000 48%); }
+@media (max-width: 560px) { [data-season=winter] .home-hero > div { padding-block-end: 2.75rem; } [data-season=winter] .hero-snow, [data-season=winter][dir=rtl] .hero-snow { -webkit-mask-image: linear-gradient(#000 30%, transparent 42%); mask-image: linear-gradient(#000 30%, transparent 42%); } }
+[data-season=winter] .home-hero > div { position: relative; z-index: 1; }
+.hero-snow i { position: absolute; inset: -260px 0 0; background-repeat: repeat; animation: snowfall linear infinite; }
+.hero-snow i:nth-child(1) { background-image: radial-gradient(circle at 20px 30px, #fff 1.5px, transparent 2.2px), radial-gradient(circle at 120px 90px, #fff 1.3px, transparent 2px), radial-gradient(circle at 70px 150px, #fff 1.6px, transparent 2.3px); background-size: 170px 200px; opacity: .55; --fall: 200px; animation-duration: 19s; }
+.hero-snow i:nth-child(2) { background-image: radial-gradient(circle at 60px 40px, #fff 2.4px, transparent 3.4px), radial-gradient(circle at 190px 170px, #fff 2.1px, transparent 3px); background-size: 250px 240px; opacity: .75; --fall: 240px; animation-duration: 14s; }
+.hero-snow i:nth-child(3) { background-image: radial-gradient(circle at 150px 80px, rgb(255 255 255 / 90%) 3px, transparent 5px); background-size: 370px 260px; --fall: 260px; animation-duration: 10s; }
+@keyframes snowfall { to { transform: translate3d(0, var(--fall), 0); } }
+[data-season=winter] .home-hero::after { content: ""; position: absolute; inset: auto -1px -1px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 26' preserveAspectRatio='none'%3E%3Cpath fill='%23eef5fb' d='M0 26V14c90-12 190-10 300-2s200 12 330 0 210-12 320-3 170 8 250-1v18z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+[data-season=winter] .home-hero { border-radius: var(--r-md) var(--r-md) 0 0; }
+@media (prefers-reduced-motion: reduce) { .hero-snow i { animation: none; } }
