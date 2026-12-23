@@ -202,6 +202,13 @@ fields.cpu = cpuFamily(product.cpu) || cpuFamily(product.title);
     ));
   }
 
+  // Categories with the most products come first.
+  function typesBySize(products) {
+    const counts = new Map();
+    products.forEach((product) => counts.set(product.type, (counts.get(product.type) || 0) + 1));
+    return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || Object.keys(labels).indexOf(a) - Object.keys(labels).indexOf(b));
+  }
+
   const sorts = ["popular", "price-asc", "price-desc"];
 
   // In-stock items lead, unpriced items trail. `rank` comes from real orders, then real visits.
@@ -236,7 +243,7 @@ fields.cpu = cpuFamily(product.cpu) || cpuFamily(product.title);
   ]);
   const brandLogo = (name) => brandLogos.get(String(name || "").trim().toLowerCase()) || "";
 
-  const categories = { matchesSearch, productSearchText, sorts, sortProducts, brandLogo, cpuFamily, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
+  const categories = { typesBySize, matchesSearch, productSearchText, sorts, sortProducts, brandLogo, cpuFamily, paths, slug, locale, productPath, labels, type, category, matchesCategory, url, heading, page, facetLabels, specFacets, matchesSpecFacets };
   if (typeof module === "object" && module.exports) module.exports = categories;
   else window.NourCatalog = categories;
 })();

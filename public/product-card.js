@@ -46,8 +46,7 @@
     <div class="product-media"><img src="${esc(small)}"${small === image ? "" : ` data-full="${esc(image)}"`} alt="${esc(product.title)}" width="400" height="300" loading="lazy" decoding="async" /></div>
     <button type="button" class="card-compare" data-compare="${esc(product.id)}" aria-pressed="false" aria-label="${ar ? "قارن" : "Compare"}" title="${ar ? "قارن" : "Compare"}" data-i18n-ignore><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5H4v14h5.5M14.5 5H20v14h-5.5M12 2.5v19"/></svg></button>
     <div class="product-body"><span class="product-category">${esc(product.company?.name || "Nour Tech")}</span>
-    <h3 class="product-title"><a href="${esc(catalog.productPath(product, lang))}">${esc(product.cardTitle || product.title)}</a></h3>
-    ${product.cardSpecs ? `<p class="product-summary" dir="auto">${esc(product.cardSpecs)}</p>` : ""}
+    <h3 class="product-title"><a href="${esc(catalog.productPath(product, lang))}">${esc(product.title)}</a></h3>
     <strong class="product-price">${esc(priceLabel(product.price))}</strong>
     <div class="product-meta">${warranty ? `<span class="nt-warranty" data-i18n-ignore>${warranty}</span>` : ""}${views}</div>
     ${action}</div></article>`;

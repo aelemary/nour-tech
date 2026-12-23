@@ -163,7 +163,7 @@ async function serveProductPage(res, productId, lang='en', requested='', query='
     approvedReviews(product.id).catch(()=>null),
     sb("products",{params:{select:"id,type,title,short_name,price,images,brands(name)",type:"eq."+product.type,id:"neq."+product.id,order:"price.asc,id.asc",limit:200}})
       .then(rows=>rows.filter(r=>r.price>0).sort((x,y)=>Math.abs(x.price-product.price)-Math.abs(y.price-product.price)).slice(0,4)
-        .map(r=>({...r,company:r.brands,shortName:r.short_name,cardTitle:r.short_name||r.title}))).catch(()=>[])
+        .map(r=>({...r,company:r.brands,shortName:r.short_name,cardTitle:r.title}))).catch(()=>[])
   ]);
   const a=lang==='ar';
   const name=truncateText(product.shortName||product.title,85);
@@ -184,6 +184,9 @@ async function serveProductPage(res, productId, lang='en', requested='', query='
   sendText(res, 200, seo.bootstrap(discovery.localize(seo.injectSeoHead(template, { title, description, canonical, image, structuredData }),lang,correct,product.type,product.id), product), "text/html; charset=utf-8");
 }
 
+// "All products" and "Components" lead, then the biggest categories.
+const chipOrder = (page) => page.type === '' ? Infinity : page.type === 'components' ? Number.MAX_VALUE : page.items.length;
+
 async function serveCategoryPage(res, searchParams, lang, pathName) {
   const all=await fetchCatalogCards();
   const pages=discovery.directory(all,lang), page=pages.get(pathName);
@@ -197,7 +200,7 @@ async function serveCategoryPage(res, searchParams, lang, pathName) {
   const defaultSort=page.kind==='guide'?'price-asc':'popular';
   if(!catalog.sorts.includes(filters.get('sort')))filters.set('sort',defaultSort);
   const filtered=seo.filterCatalog(items,filters);
-  const links=[...pages.values()].filter(p=>p.kind==='category').map(p=>'<a href="'+p.path+'"'+(p.path===page.path?' aria-current="page"':'')+'>'+seo.escapeHtml(p.name)+'</a>').join('');
+  const links=[...pages.values()].filter(p=>p.kind==='category').sort((x,y)=>chipOrder(y)-chipOrder(x)).map(p=>'<a href="'+p.path+'"'+(p.path===page.path?' aria-current="page"':'')+'>'+seo.escapeHtml(p.name)+'</a>').join('');
   const template=(await readPage("category.html"))
     .replace('<h1 id="category-title">Catalog Search</h1>',()=>'<h1 id="category-title">'+seo.escapeHtml(name)+'</h1>')
     .replace(/id="category-subtitle">[\s\S]*?<\/p>/,()=>'id="category-subtitle">'+seo.escapeHtml(description)+'</p>')
@@ -1365,7 +1368,7 @@ async function suggest(query, lang) {
   return {
     total: matches.length,
     items: matches.slice(0, 6).map((product) => ({
-      title: product.cardTitle || product.title, specs: product.cardSpecs || "", price: product.price,
+      title: product.title, specs: product.cardSpecs || "", price: product.price,
       url: catalog.productPath(product, lang), image: product.images?.[0] || "",
     })),
   };

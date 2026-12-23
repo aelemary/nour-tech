@@ -226,8 +226,7 @@ test('home and category expose product names and links without JavaScript', asyn
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /<h3 class="product-title"><a href="\/en\/product\/studio-16-/);
-    assert.match(html, />Studio 16<\/a><\/h3>/);
-    assert.match(html, />Intel Core i7 · 16 GB · 1 TB SSD<\/p>/);
+    assert.match(html, />Test Laptop &amp; Studio<\/a><\/h3>/);
     assert.match(html, /Test Laptop &amp; Studio/);
   }
 });
@@ -302,7 +301,7 @@ test('product HTML, canonical, schema and EGP price agree', async () => {
   const response = await get(`/laptop.html?id=${products[0].id}&tracking=example`);
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /<h1 class="detail-title">Studio 16<\/h1>/);
+  assert.match(html, /<h1 class="detail-title">Test Laptop &amp; Studio<\/h1>/);
   assert.ok(!html.includes('Back to Inventory'));
   assert.match(html, /<strong>Test Laptop &amp; Studio<\/strong>/);
   assert.match(html, /detail-price">EGP[^<]*35,000<\/p>/);
@@ -445,7 +444,7 @@ test('orders need a real governorate, payment method, Egyptian mobile and stock'
 });
 test('header suggestions search the whole catalog',async()=>{
   const {items}=await (await get('/api/suggest?q=graphics')).json();
-  assert.deepEqual(items.map(item=>item.title),['GPU 16']);
+  assert.deepEqual(items.map(item=>item.title),['Test Graphics Card']);
   assert.match(items[0].url,/^\/en\/product\//);
   assert.deepEqual(await (await get('/api/suggest?q=g')).json(),{total:0,items:[]});
 });

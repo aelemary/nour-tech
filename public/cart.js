@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cart-content").hidden = !lines.length;
     window.NourNav?.updateCart();
     body.innerHTML = lines.map(({ product, quantity }) => {
-      const name = product.cardTitle || product.shortName || product.title;
+      const name = product.title || product.shortName;
       const image = product.images?.[0] || "/data/nourtechsmall.png";
       const out = product.available === false;
       return `<li class="cart-line" data-id="${esc(product.id)}">

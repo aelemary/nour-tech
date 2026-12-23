@@ -37,7 +37,7 @@ function renderSummary() {
     const line = document.createElement("li");
     const name = document.createElement("span"), price = document.createElement("span");
     name.dir = "auto";
-    name.textContent = item.shortName || item.title;
+    name.textContent = item.title || item.shortName;
     price.textContent = item.quantity > 1 ? `${item.quantity} × ${formatCurrency(item.price)}` : formatCurrency(item.price);
     line.append(name, price);
     return line;
@@ -124,7 +124,7 @@ function trackPurchase(order, total, items = [], shipping = 0) {
   const value = Number(total) || 0;
   const purchaseItems = items.map((item) => ({
     id: String(item.id || ""),
-    name: item.shortName || item.title || "Nour Tech product",
+    name: item.title || item.shortName || "Nour Tech product",
     brand: item.company?.name || "Nour Tech",
     category: item.type || "hardware",
     price: Number(item.price) || 0,

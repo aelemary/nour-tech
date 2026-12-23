@@ -17,6 +17,9 @@ test("popular order follows rank, with unpriced then out-of-stock products last"
   assert.deepEqual(ids(catalog.sortProducts(products)), ["gpu", "mid", "cheap", "expensive", "unknown", "gone"]);
   assert.equal(products[0].id, "cheap", "the inventory array is not reordered");
 });
+test("categories with the most products come first", () => {
+  assert.deepEqual(catalog.typesBySize(products), ["laptop", "gpu"]);
+});
 test("price orders work across every category", () => {
   assert.deepEqual(ids(catalog.sortProducts(products, "price-asc")), ["cheap", "mid", "gpu", "expensive", "unknown", "gone"]);
   assert.deepEqual(ids(catalog.sortProducts(products, "price-desc")), ["expensive", "gpu", "mid", "cheap", "unknown", "gone"]);

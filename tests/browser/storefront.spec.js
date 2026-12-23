@@ -18,12 +18,12 @@ test('home, keyboard product navigation and add-to-cart work without catalog ref
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => { if (req.url().includes('/api/products')) apiRequests.push(req.url()); });
   await page.goto('/');
-  const product = page.locator('.product-title a').filter({ hasText: 'Studio 16' });
+  const product = page.locator('.product-title a').filter({ hasText: 'Test Laptop & Studio' });
   await expect(product).toBeVisible();
   await expect(page.locator('.product-card').filter({ has: product }).locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await product.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('h1')).toHaveText('Studio 16');
+  await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
   await expect(page.locator('#product-view-count')).toHaveText('Views · 4,312');
   const price = await page.locator('.detail-price').boundingBox();
   const buy = await page.locator('[data-buy-now]').boundingBox();
@@ -41,7 +41,7 @@ test('search, category and brand filters remain interactive', async ({ page }) =
   await page.locator('#header-search input').fill('graphics');
   await page.locator('#header-search button').click();
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
+  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
   await page.goto('/category.html?type=laptop');
   await expect(page.locator('.product-title a')).toHaveCount(2);
   const filterSummary = page.locator('.filter-disclosure summary');
@@ -61,7 +61,7 @@ test('header keyword search reaches all categories from a filtered catalog', asy
   await page.locator('#header-search button').click();
   await expect(page).toHaveURL(/\/en\/catalog\?search=/);
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
+  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
 });
 
 test('catalog and product content remain readable with JavaScript disabled', async ({ browser, baseURL }) => {
@@ -69,10 +69,10 @@ test('catalog and product content remain readable with JavaScript disabled', asy
   const page = await context.newPage();
   await page.goto(`${baseURL}/category.html?type=gpu`);
   await expect(page.locator('.product-title a')).toHaveCount(1);
-  await expect(page.locator('.product-title a')).toHaveText('GPU 16');
+  await expect(page.locator('.product-title a')).toHaveText('Test Graphics Card');
   await expect(page.locator('.product-card-views')).toHaveText(/^Views · [\d,]+$/);
   await page.goto(`${baseURL}/laptop.html?id=${products[0].id}`);
-  await expect(page.locator('h1')).toHaveText('Studio 16');
+  await expect(page.locator('h1')).toHaveText('Test Laptop & Studio');
   await expect(page.locator('.detail-price')).toContainText('35,000');
   await expect(page.locator('.detail-specs')).toContainText('Intel Core i7');
   await expect(page.locator('#product-view-count')).toHaveText(/^Views · [\d,]+$/);
@@ -245,4 +245,16 @@ test('long filter lists scroll within the sticky panel and brand marks remain ac
     await expect(disclosure).not.toHaveAttribute('open');
     await expect(summary).toBeInViewport();
   }
+});
+
+test('home banner slides change and product rows scroll sideways', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('THE LOWEST PRICES IN EGYPT.');
+  await page.locator('[data-dot]').nth(1).click();
+  await expect(page.locator('[data-slide]').nth(1)).toBeVisible();
+  await expect(page.locator('[data-slide]').first()).toBeHidden();
+  const rail = page.locator('[data-rail]').first();
+  await rail.locator('[data-rail-track]').evaluate(track => { for (let i = 0; i < 7; i += 1) track.append(track.firstElementChild.cloneNode(true)); track.style.width = '90%'; });
+  await rail.locator('[data-rail-step="1"]').click();
+  await expect.poll(() => rail.locator('[data-rail-track]').evaluate(track => track.scrollLeft)).toBeGreaterThan(50);
 });

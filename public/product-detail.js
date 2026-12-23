@@ -164,7 +164,7 @@
   function render(product, lang = "en") {
     const ar = lang === "ar";
     const t = (en, arabic) => (ar ? arabic : en);
-    const name = product.cardTitle || product.shortName || product.title;
+    const name = product.title || product.shortName;
     const images = (product.images || []).filter(Boolean);
     if (!images.length) images.push("/data/nourtechsmall.png");
     const { summary, extra } = describe(product);
@@ -191,7 +191,7 @@
     <div class="detail-heading">
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="${catalog.url(product.type, lang)}">${esc(catalog.heading(product.type))}</a></nav>
       <span class="product-category">${esc(product.company?.name || "Nour Tech")}</span>
-      <h1 class="detail-title">${esc(name)}</h1>
+      <h1 class="detail-title${name.length > 70 ? " is-long" : ""}">${esc(name)}</h1>
       ${product.cardSpecs ? `<p class="detail-summary" dir="auto">${esc(product.cardSpecs)}</p>` : ""}
       <a class="detail-score" href="#nt-reviews" hidden></a>
     </div>
